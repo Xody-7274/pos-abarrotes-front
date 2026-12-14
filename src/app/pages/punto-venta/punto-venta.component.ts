@@ -6,6 +6,7 @@ import { forkJoin } from 'rxjs';
 import { ApiService } from '../../core/api.service';
 import { calcularTotales, importeLinea } from '../../core/dinero';
 import { Categoria, Cliente, Empleado, MetodoPago, Producto, ResumenVenta } from '../../core/models';
+import { PdfService } from '../../core/pdf.service';
 import { ToastService } from '../../core/toast.service';
 import { IconoComponent } from '../../shared/icono.component';
 import { TicketComponent } from '../../shared/ticket.component';
@@ -24,6 +25,7 @@ interface LineaCarrito {
 export class PuntoVentaComponent implements OnInit {
   private readonly api = inject(ApiService);
   private readonly toast = inject(ToastService);
+  private readonly pdf = inject(PdfService);
 
   protected readonly productos = signal<Producto[]>([]);
   protected readonly categorias = signal<Categoria[]>([]);
@@ -188,6 +190,10 @@ export class PuntoVentaComponent implements OnInit {
 
   protected imprimir(): void {
     window.print();
+  }
+
+  protected descargarPdf(r: ResumenVenta): void {
+    void this.pdf.descargarTicket(r.venta, r.detalles);
   }
 
   private actualizarExistencias(): void {

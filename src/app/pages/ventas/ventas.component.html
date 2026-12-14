@@ -7,7 +7,10 @@
         <p>Historial de ventas registradas con su detalle de productos.</p>
       </div>
     </div>
-    <a class="btn" routerLink="/punto-de-venta"><app-icono nombre="carrito" /> Nueva venta</a>
+    <div class="acciones-cabeza">
+      <button class="btn btn-secundario" type="button" [disabled]="!filtradas().length" (click)="descargarReporte()">Reporte PDF</button>
+      <a class="btn" routerLink="/punto-de-venta"><app-icono nombre="carrito" /> Nueva venta</a>
+    </div>
   </header>
 
   <div class="kpis kpis-3">
@@ -110,6 +113,7 @@
       </div>
       <div class="modal-pie">
         <button class="btn btn-secundario" type="button" (click)="imprimir()">Imprimir</button>
+        <button class="btn btn-secundario" type="button" [disabled]="cargandoDetalle()" (click)="descargarTicket(v)">Descargar PDF</button>
         <button class="btn" type="button" (click)="cerrar()">Cerrar</button>
       </div>
     </div>

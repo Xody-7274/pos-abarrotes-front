@@ -18,6 +18,11 @@ formularios reactivos. Sin librerías de UI: el diseño está en `src/styles.scs
 | `/archivos` | Subida (arrastrar y soltar, máx. 5 MB), filtro por producto, descarga y borrado | `/api/archivos` |
 | `/correo` | Envío de correo con adjunto opcional | `POST /api/correos/enviar` |
 
+**Documentos PDF.** El sistema genera PDFs en el navegador con jsPDF + jspdf-autotable (carga diferida,
+no afecta el peso inicial): el **ticket de venta** (botón *Descargar PDF* al cobrar y en el detalle de
+cada venta) y el **reporte de ventas** (botón *Reporte PDF* en `/ventas`, respeta la búsqueda activa).
+El código está en `src/app/core/pdf-documentos.ts` y `pdf.service.ts`.
+
 Los errores del API (`{ estado, mensaje }`: 400, 404, 409, 413, 500) se muestran como avisos. Si el
 servicio de Render está dormido, la barra superior avisa que el servidor se está activando.
 

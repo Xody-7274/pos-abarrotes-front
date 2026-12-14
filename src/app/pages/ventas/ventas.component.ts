@@ -3,6 +3,7 @@ import { ChangeDetectionStrategy, Component, OnInit, computed, inject, signal } 
 import { RouterLink } from '@angular/router';
 import { ApiService } from '../../core/api.service';
 import { DetalleVenta, Venta } from '../../core/models';
+import { PdfService } from '../../core/pdf.service';
 import { IconoComponent } from '../../shared/icono.component';
 import { TicketComponent } from '../../shared/ticket.component';
 
@@ -15,6 +16,7 @@ import { TicketComponent } from '../../shared/ticket.component';
 })
 export class VentasComponent implements OnInit {
   private readonly api = inject(ApiService);
+  private readonly pdf = inject(PdfService);
 
   protected readonly ventas = signal<Venta[]>([]);
   protected readonly cargando = signal(true);
@@ -79,5 +81,13 @@ export class VentasComponent implements OnInit {
 
   protected imprimir(): void {
     window.print();
+  }
+
+  protected descargarTicket(v: Venta): void {
+    void this.pdf.descargarTicket(v, this.detalles());
+  }
+
+  protected descargarReporte(): void {
+    void this.pdf.descargarReporteVentas(this.filtradas(), this.busqueda());
   }
 }

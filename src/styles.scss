@@ -134,6 +134,7 @@ button, input, select, textarea { font: inherit; color: inherit; }
 .pagina { max-width: 1280px; margin: 0 auto; display: flex; flex-direction: column; gap: 20px; }
 .pagina-angosta { max-width: 760px; }
 .pagina-cabeza { display: flex; align-items: center; justify-content: space-between; gap: 16px; flex-wrap: wrap; }
+.acciones-cabeza { display: flex; gap: 10px; flex-wrap: wrap; }
 .pagina-titulo { display: flex; align-items: center; gap: 14px; }
 .pagina-titulo p { color: var(--texto-2); margin-top: 2px; }
 .pagina-icono {
@@ -483,6 +484,7 @@ button, input, select, textarea { font: inherit; color: inherit; }
   .kpis .kpi { padding: 14px; }
   .kpis .kpi-icono { width: 32px; height: 32px; margin-bottom: 8px; }
   .pagina-cabeza .btn { width: 100%; }
+  .acciones-cabeza { width: 100%; flex-direction: column; }
   h1 { font-size: 1.3rem; }
   .productos-rejilla { grid-template-columns: repeat(2, minmax(0, 1fr)); }
 

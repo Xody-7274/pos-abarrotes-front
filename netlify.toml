@@ -1,0 +1,40 @@
+# Configuración de Netlify para el front (Angular 19).
+# Netlify la lee automáticamente al importar el repositorio.
+
+[build]
+  command = "npm ci && npm run build"
+  publish = "dist/pos-abarrotes-front/browser"
+
+[build.environment]
+  NODE_VERSION = "20"
+
+# Rutas de Angular (/ventas, /productos…): sin esto, recargar la página o abrir un enlace
+# directo devuelve 404 porque esos archivos no existen físicamente.
+[[redirects]]
+  from = "/*"
+  to = "/index.html"
+  status = 200
+
+# Los archivos con hash en el nombre nunca cambian: caché de un año.
+[[headers]]
+  for = "/*.js"
+  [headers.values]
+    Cache-Control = "public, max-age=31536000, immutable"
+
+[[headers]]
+  for = "/*.css"
+  [headers.values]
+    Cache-Control = "public, max-age=31536000, immutable"
+
+# El index.html sí debe revalidarse para que cada despliegue se vea de inmediato.
+[[headers]]
+  for = "/index.html"
+  [headers.values]
+    Cache-Control = "public, max-age=0, must-revalidate"
+
+[[headers]]
+  for = "/*"
+  [headers.values]
+    X-Content-Type-Options = "nosniff"
+    X-Frame-Options = "DENY"
+    Referrer-Policy = "strict-origin-when-cross-origin"

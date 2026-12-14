@@ -1,6 +1,6 @@
 /**
  * Configuración de desarrollo (ng serve).
- * apiUrl vacío: las peticiones van a /api/... y el proxy de Angular (proxy.conf.json)
+ * apiUrl vacío: las peticiones van a /api/... y el proxy de Angular (proxy.conf.mjs)
  * las reenvía al API, así no hace falta CORS mientras se desarrolla.
  */
 export const environment = {

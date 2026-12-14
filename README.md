@@ -43,6 +43,12 @@ La versión de producción llama directo a `https://pos-abarrotes-api.onrender.c
 (`src/environments/environment.ts`). Para eso el API debe permitir CORS: ver
 [`docs/backend-cors/`](docs/backend-cors/README.md) (una clase y una variable de entorno).
 
+**Netlify:** el repositorio ya incluye `netlify.toml` (comando de build, carpeta de publicación, Node 20 y
+la regla `/* → /index.html` para las rutas de Angular). Solo hay que importar el repositorio en Netlify
+(*Add new site → Import an existing project*) y desplegar. Después, agrega el dominio que te asigne
+Netlify (`https://<tu-sitio>.netlify.app`) a `CORS_ORIGINS` en el API (ver abajo); sin eso el navegador
+bloquea las peticiones y aparece el aviso de CORS.
+
 **Render (Static Site):** Build command `npm ci && npm run build`, Publish directory
 `dist/pos-abarrotes-front/browser`, y en *Redirects/Rewrites* agrega `/*` → `/index.html` (Rewrite) para
 que funcionen las rutas al recargar la página.

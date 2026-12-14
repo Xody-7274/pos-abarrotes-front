@@ -8,7 +8,7 @@ import org.springframework.web.servlet.config.annotation.WebMvcConfigurer;
 /**
  * Permite que el front en Angular (otro dominio) consuma el API desde el navegador.
  * Los orígenes se leen de la variable de entorno CORS_ORIGINS, separados por comas, p. ej.
- * CORS_ORIGINS=http://localhost:4200,https://pos-abarrotes-front.onrender.com
+ * CORS_ORIGINS=http://localhost:4200,https://<tu-sitio>.netlify.app
  */
 @Configuration
 public class CorsConfig implements WebMvcConfigurer {

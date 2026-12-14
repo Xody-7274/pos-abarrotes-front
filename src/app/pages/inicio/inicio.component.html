@@ -1,0 +1,133 @@
+<section class="pagina">
+  <header class="pagina-cabeza">
+    <div class="pagina-titulo">
+      <span class="pagina-icono"><app-icono nombre="inicio" [tamano]="22" /></span>
+      <div>
+        <h1>Panel principal</h1>
+        <p>Resumen de Abarrotes La Esperanza.</p>
+      </div>
+    </div>
+    <a class="btn btn-grande" routerLink="/punto-de-venta"><app-icono nombre="carrito" /> Nueva venta</a>
+  </header>
+
+  @if (error()) {
+    <div class="tarjeta vacio">
+      <app-icono nombre="alerta" [tamano]="32" />
+      <p>No se pudo cargar el resumen. Si el servidor estaba en reposo, intenta de nuevo en unos segundos.</p>
+      <button class="btn btn-secundario" type="button" (click)="cargar()">Reintentar</button>
+    </div>
+  } @else {
+    <div class="kpis">
+      <div class="kpi">
+        <span class="kpi-icono kpi-verde"><app-icono nombre="dinero" /></span>
+        <span class="kpi-etiqueta">Ingresos totales</span>
+        @if (cargando()) { <span class="esqueleto esqueleto-texto"></span> } @else {
+          <strong class="kpi-valor">{{ kpis().ingresos | currency }}</strong>
+        }
+      </div>
+      <div class="kpi">
+        <span class="kpi-icono kpi-azul"><app-icono nombre="ticket" /></span>
+        <span class="kpi-etiqueta">Ventas registradas</span>
+        @if (cargando()) { <span class="esqueleto esqueleto-texto"></span> } @else {
+          <strong class="kpi-valor">{{ kpis().ventas }}</strong>
+          <small class="kpi-nota">Promedio {{ kpis().promedio | currency }}</small>
+        }
+      </div>
+      <div class="kpi">
+        <span class="kpi-icono kpi-morado"><app-icono nombre="caja" /></span>
+        <span class="kpi-etiqueta">Productos</span>
+        @if (cargando()) { <span class="esqueleto esqueleto-texto"></span> } @else {
+          <strong class="kpi-valor">{{ kpis().productos }}</strong>
+          <small class="kpi-nota">Inventario a costo {{ kpis().inventario | currency }}</small>
+        }
+      </div>
+      <a class="kpi kpi-enlace" routerLink="/productos">
+        <span class="kpi-icono" [class.kpi-ambar]="kpis().stockBajo > 0" [class.kpi-verde]="kpis().stockBajo === 0"><app-icono nombre="alerta" /></span>
+        <span class="kpi-etiqueta">Stock bajo</span>
+        @if (cargando()) { <span class="esqueleto esqueleto-texto"></span> } @else {
+          <strong class="kpi-valor">{{ kpis().stockBajo }}</strong>
+          <small class="kpi-nota">{{ kpis().stockBajo ? 'Productos por resurtir' : 'Inventario en orden' }}</small>
+        }
+      </a>
+    </div>
+
+    <div class="rejilla-2">
+      <div class="tarjeta">
+        <div class="tarjeta-cabeza">
+          <h2>Productos más vendidos</h2>
+          <span class="texto-tenue">Por piezas</span>
+        </div>
+        <div class="barras">
+          @for (b of topProductos(); track b.etiqueta) {
+            <div class="barra">
+              <div class="barra-texto"><span>{{ b.etiqueta }}</span><strong>{{ b.texto }}</strong></div>
+              <div class="barra-pista"><div class="barra-relleno" [style.width.%]="b.porcentaje"></div></div>
+            </div>
+          } @empty {
+            @if (!cargando()) { <p class="texto-tenue">Aún no hay ventas.</p> }
+          }
+        </div>
+      </div>
+
+      <div class="tarjeta">
+        <div class="tarjeta-cabeza">
+          <h2>Ingresos por método de pago</h2>
+        </div>
+        <div class="barras">
+          @for (b of porMetodo(); track b.etiqueta) {
+            <div class="barra">
+              <div class="barra-texto"><span>{{ b.etiqueta }}</span><strong>{{ b.texto }}</strong></div>
+              <div class="barra-pista"><div class="barra-relleno barra-relleno-ambar" [style.width.%]="b.porcentaje"></div></div>
+            </div>
+          } @empty {
+            @if (!cargando()) { <p class="texto-tenue">Aún no hay ventas.</p> }
+          }
+        </div>
+      </div>
+
+      <div class="tarjeta">
+        <div class="tarjeta-cabeza">
+          <h2>Últimas ventas</h2>
+          <a class="enlace" routerLink="/ventas">Ver todas</a>
+        </div>
+        <ul class="lista">
+          @for (v of ultimas(); track v.idVenta) {
+            <li>
+              <div>
+                <strong>#{{ v.idVenta }} · {{ v.cliente ? v.cliente.nombre + ' ' + (v.cliente.apellido ?? '') : 'Público general' }}</strong>
+                <small>{{ v.fechaVenta | date: 'dd/MM/yyyy HH:mm' }} · {{ v.metodoPago.nombre }}</small>
+              </div>
+              <span class="lista-valor">{{ v.total | currency }}</span>
+            </li>
+          } @empty {
+            @if (!cargando()) { <li class="texto-tenue">Sin ventas registradas.</li> }
+          }
+        </ul>
+      </div>
+
+      <div class="tarjeta">
+        <div class="tarjeta-cabeza">
+          <h2>Productos por resurtir</h2>
+          <a class="enlace" routerLink="/productos">Inventario</a>
+        </div>
+        <ul class="lista">
+          @for (p of stockBajo(); track p.idProducto) {
+            <li>
+              <div>
+                <strong>{{ p.nombre }}</strong>
+                <small>{{ p.proveedor.nombreEmpresa }} · mínimo {{ p.stockMinimo }}</small>
+              </div>
+              <span class="insignia" [class.insignia-peligro]="p.stockActual === 0" [class.insignia-aviso]="p.stockActual > 0">
+                {{ p.stockActual }} {{ p.unidadMedida }}
+              </span>
+            </li>
+          } @empty {
+            @if (!cargando()) {
+              <li class="lista-ok"><app-icono nombre="check" /> Todos los productos tienen existencias suficientes.</li>
+            }
+          }
+        </ul>
+      </div>
+    </div>
+  }
+</section>

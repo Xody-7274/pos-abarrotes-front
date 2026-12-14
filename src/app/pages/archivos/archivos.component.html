@@ -1,0 +1,102 @@
+<section class="pagina">
+  <header class="pagina-cabeza">
+    <div class="pagina-titulo">
+      <span class="pagina-icono"><app-icono nombre="archivo" [tamano]="22" /></span>
+      <div>
+        <h1>Archivos</h1>
+        <p>Fichas técnicas, facturas o imágenes, opcionalmente asociadas a un producto (máximo 5 MB).</p>
+      </div>
+    </div>
+  </header>
+
+  <div class="rejilla-lateral">
+    <div class="tarjeta">
+      <div class="tarjeta-cabeza"><h2>Subir archivo</h2></div>
+      <label
+        class="zona-soltar"
+        [class.zona-activa]="arrastrando()"
+        (dragover)="$event.preventDefault(); arrastrando.set(true)"
+        (dragleave)="arrastrando.set(false)"
+        (drop)="alSoltar($event)"
+      >
+        <input type="file" class="sr-only" (change)="alElegir($event)" />
+        <app-icono nombre="subir" [tamano]="30" />
+        @if (seleccionado(); as f) {
+          <strong>{{ f.name }}</strong>
+          <small>{{ tamano(f.size) }} · haz clic para cambiarlo</small>
+        } @else {
+          <strong>Arrastra un archivo aquí</strong>
+          <small>o haz clic para elegirlo</small>
+        }
+      </label>
+
+      <label class="campo">
+        <span class="campo-etiqueta">Asociar a producto (opcional)</span>
+        <select [(ngModel)]="idProductoSubida">
+          <option [ngValue]="null">Sin producto</option>
+          @for (p of productos(); track p.idProducto) {
+            <option [ngValue]="p.idProducto">{{ p.nombre }}</option>
+          }
+        </select>
+      </label>
+
+      <button class="btn btn-bloque" type="button" [disabled]="!seleccionado() || subiendo()" (click)="subir()">
+        @if (subiendo()) {
+          <span class="girador"></span> Subiendo…
+        } @else {
+          <app-icono nombre="subir" /> Subir archivo
+        }
+      </button>
+    </div>
+
+    <div class="tarjeta">
+      <div class="tabla-herramientas">
+        <label class="campo campo-en-linea">
+          <span class="campo-etiqueta">Producto</span>
+          <select [ngModel]="filtroProducto()" (ngModelChange)="filtrar($event)">
+            <option [ngValue]="null">Todos</option>
+            @for (p of productos(); track p.idProducto) {
+              <option [ngValue]="p.idProducto">{{ p.nombre }}</option>
+            }
+          </select>
+        </label>
+        <span class="texto-tenue">{{ archivos().length }} archivos</span>
+        <button class="icon-btn" type="button" (click)="cargar()" title="Recargar" aria-label="Recargar"><app-icono nombre="recargar" /></button>
+      </div>
+
+      @if (cargando()) {
+        <div class="esqueleto-tabla">
+          @for (i of [1, 2, 3]; track i) {
+            <div class="esqueleto"></div>
+          }
+        </div>
+      } @else {
+        <ul class="archivos">
+          @for (a of archivos(); track a.idArchivo) {
+            <li class="archivo">
+              <span class="archivo-tipo">{{ extension(a.nombreOriginal) }}</span>
+              <div class="archivo-info">
+                <strong>{{ a.nombreOriginal }}</strong>
+                <small>
+                  {{ tamano(a.tamanoBytes) }} · {{ a.fechaSubida | date: 'dd/MM/yyyy HH:mm' }}
+                  @if (nombreProducto()(a.idProducto); as prod) {
+                    · <span class="insignia">{{ prod }}</span>
+                  }
+                </small>
+              </div>
+              <a class="icon-btn" [href]="api.urlDescarga(a.idArchivo)" title="Descargar" aria-label="Descargar"><app-icono nombre="descargar" /></a>
+              <button class="icon-btn icon-btn-peligro" type="button" (click)="eliminar(a)" title="Eliminar" aria-label="Eliminar">
+                <app-icono nombre="borrar" />
+              </button>
+            </li>
+          } @empty {
+            <li class="vacio">
+              <app-icono nombre="archivo" [tamano]="32" />
+              <p>No hay archivos {{ filtroProducto() ? 'para este producto' : 'todavía' }}.</p>
+            </li>
+          }
+        </ul>
+      }
+    </div>
+  </div>
+</section>

@@ -1,0 +1,117 @@
+<section class="pagina">
+  <header class="pagina-cabeza">
+    <div class="pagina-titulo">
+      <span class="pagina-icono"><app-icono nombre="ticket" [tamano]="22" /></span>
+      <div>
+        <h1>Ventas</h1>
+        <p>Historial de ventas registradas con su detalle de productos.</p>
+      </div>
+    </div>
+    <a class="btn" routerLink="/punto-de-venta"><app-icono nombre="carrito" /> Nueva venta</a>
+  </header>
+
+  <div class="kpis kpis-3">
+    <div class="kpi">
+      <span class="kpi-etiqueta">Ventas</span>
+      <strong class="kpi-valor">{{ resumen().cantidad }}</strong>
+    </div>
+    <div class="kpi">
+      <span class="kpi-etiqueta">Importe total</span>
+      <strong class="kpi-valor">{{ resumen().total | currency }}</strong>
+    </div>
+    <div class="kpi">
+      <span class="kpi-etiqueta">Ticket promedio</span>
+      <strong class="kpi-valor">{{ resumen().promedio | currency }}</strong>
+    </div>
+  </div>
+
+  <div class="tarjeta">
+    <div class="tabla-herramientas">
+      <label class="buscador">
+        <app-icono nombre="buscar" />
+        <input type="search" placeholder="Folio, cliente, empleado o método…" [value]="busqueda()" (input)="busqueda.set($any($event.target).value)" />
+      </label>
+      <button class="icon-btn" type="button" (click)="cargar()" title="Recargar" aria-label="Recargar"><app-icono nombre="recargar" /></button>
+    </div>
+
+    @if (cargando()) {
+      <div class="esqueleto-tabla">
+        @for (i of [1, 2, 3, 4]; track i) {
+          <div class="esqueleto"></div>
+        }
+      </div>
+    } @else if (error()) {
+      <div class="vacio">
+        <app-icono nombre="alerta" [tamano]="32" />
+        <p>No se pudieron cargar las ventas.</p>
+        <button class="btn btn-secundario" type="button" (click)="cargar()">Reintentar</button>
+      </div>
+    } @else if (!filtradas().length) {
+      <div class="vacio">
+        <app-icono nombre="ticket" [tamano]="32" />
+        <p>No hay ventas para mostrar.</p>
+      </div>
+    } @else {
+      <div class="tabla-contenedor">
+        <table class="tabla tabla-clic">
+          <thead>
+            <tr>
+              <th>Folio</th>
+              <th>Fecha</th>
+              <th>Cliente</th>
+              <th>Atendió</th>
+              <th>Pago</th>
+              <th class="num">Subtotal</th>
+              <th class="num">IVA</th>
+              <th class="num">Total</th>
+              <th class="acciones"><span class="sr-only">Acciones</span></th>
+            </tr>
+          </thead>
+          <tbody>
+            @for (v of filtradas(); track v.idVenta) {
+              <tr (click)="ver(v)">
+                <td><strong>#{{ v.idVenta }}</strong></td>
+                <td>{{ v.fechaVenta | date: 'dd/MM/yyyy HH:mm' }}</td>
+                <td>{{ v.cliente ? v.cliente.nombre + ' ' + (v.cliente.apellido ?? '') : 'Público general' }}</td>
+                <td>{{ v.empleado.nombre }} {{ v.empleado.apellido }}</td>
+                <td><span class="insignia">{{ v.metodoPago.nombre }}</span></td>
+                <td class="num">{{ v.subtotal | currency }}</td>
+                <td class="num texto-tenue">{{ v.iva | currency }}</td>
+                <td class="num"><strong>{{ v.total | currency }}</strong></td>
+                <td class="acciones">
+                  <button class="icon-btn" type="button" title="Ver detalle" aria-label="Ver detalle"><app-icono nombre="ver" /></button>
+                </td>
+              </tr>
+            }
+          </tbody>
+        </table>
+      </div>
+    }
+  </div>
+</section>
+
+@if (seleccionada(); as v) {
+  <div class="modal-fondo" (click)="cerrar()">
+    <div class="modal modal-ticket" role="dialog" aria-modal="true" (click)="$event.stopPropagation()">
+      <div class="modal-cabeza">
+        <h2>Detalle de la venta</h2>
+        <button class="icon-btn" type="button" (click)="cerrar()" aria-label="Cerrar"><app-icono nombre="cerrar" /></button>
+      </div>
+      <div class="modal-cuerpo zona-impresion">
+        @if (cargandoDetalle()) {
+          <div class="esqueleto-tabla">
+            @for (i of [1, 2, 3]; track i) {
+              <div class="esqueleto"></div>
+            }
+          </div>
+        } @else {
+          <app-ticket [venta]="v" [detalles]="detalles()" />
+        }
+      </div>
+      <div class="modal-pie">
+        <button class="btn btn-secundario" type="button" (click)="imprimir()">Imprimir</button>
+        <button class="btn" type="button" (click)="cerrar()">Cerrar</button>
+      </div>
+    </div>
+  </div>
+}

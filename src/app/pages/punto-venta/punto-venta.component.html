@@ -1,0 +1,226 @@
+<section class="pagina pagina-pos">
+  <header class="pagina-cabeza">
+    <div class="pagina-titulo">
+      <span class="pagina-icono"><app-icono nombre="carrito" [tamano]="22" /></span>
+      <div>
+        <h1>Punto de venta</h1>
+        <p>Escanea o busca productos, arma el carrito y cobra. El ticket se envía por correo si el cliente lo tiene registrado.</p>
+      </div>
+    </div>
+  </header>
+
+  @if (error()) {
+    <div class="tarjeta vacio">
+      <app-icono nombre="alerta" [tamano]="32" />
+      <p>No se pudo cargar el catálogo.</p>
+      <button class="btn btn-secundario" type="button" (click)="cargar()">Reintentar</button>
+    </div>
+  } @else {
+    <div class="pos">
+      <!-- Catálogo -->
+      <div class="pos-catalogo">
+        <div class="tarjeta pos-filtros">
+          <label class="buscador buscador-grande">
+            <app-icono nombre="codigo" />
+            <input
+              type="search"
+              placeholder="Nombre o código de barras (Enter para agregar)"
+              [value]="busqueda()"
+              (input)="busqueda.set($any($event.target).value)"
+              (keydown.enter)="alPresionarEnter()"
+              autofocus
+            />
+          </label>
+          <div class="chips">
+            <button type="button" class="chip" [class.activo]="categoria() === null" (click)="categoria.set(null)">Todas</button>
+            @for (c of categorias(); track c.idCategoria) {
+              <button type="button" class="chip" [class.activo]="categoria() === c.idCategoria" (click)="categoria.set(c.idCategoria!)">
+                {{ c.nombre }}
+              </button>
+            }
+          </div>
+        </div>
+
+        @if (cargando()) {
+          <div class="productos-rejilla">
+            @for (i of [1, 2, 3, 4, 5, 6]; track i) {
+              <div class="esqueleto esqueleto-tarjeta"></div>
+            }
+          </div>
+        } @else {
+          <div class="productos-rejilla">
+            @for (p of visibles(); track p.idProducto) {
+              @let cant = enCarrito(p);
+              <button
+                type="button"
+                class="producto"
+                [class.producto-en-carrito]="cant > 0"
+                [disabled]="p.stockActual === 0"
+                (click)="agregar(p)"
+              >
+                @if (cant > 0) {
+                  <span class="producto-cantidad">{{ cant }}</span>
+                }
+                <span class="producto-categoria">{{ p.categoria.nombre }}</span>
+                <strong class="producto-nombre">{{ p.nombre }}</strong>
+                <span class="producto-pie">
+                  <span class="producto-precio">{{ p.precioVenta | currency }}</span>
+                  <span
+                    class="insignia"
+                    [class.insignia-peligro]="p.stockActual === 0"
+                    [class.insignia-aviso]="p.stockActual > 0 && p.stockActual <= p.stockMinimo"
+                    [class.insignia-ok]="p.stockActual > p.stockMinimo"
+                  >
+                    {{ p.stockActual === 0 ? 'Agotado' : p.stockActual + ' disp.' }}
+                  </span>
+                </span>
+              </button>
+            } @empty {
+              <div class="tarjeta vacio vacio-rejilla">
+                <app-icono nombre="buscar" [tamano]="28" />
+                <p>No hay productos que coincidan.</p>
+              </div>
+            }
+          </div>
+        }
+      </div>
+
+      <!-- Carrito -->
+      <aside class="tarjeta pos-carrito">
+        <div class="carrito-cabeza">
+          <h2>Venta actual</h2>
+          @if (carrito().length) {
+            <button type="button" class="enlace" (click)="vaciar()">Vaciar</button>
+          }
+        </div>
+
+        <div class="carrito-lineas">
+          @for (l of carrito(); track l.producto.idProducto) {
+            <div class="linea">
+              <div class="linea-info">
+                <strong>{{ l.producto.nombre }}</strong>
+                <small>{{ l.producto.precioVenta | currency }} c/u</small>
+              </div>
+              <div class="contador">
+                <button type="button" (click)="cambiarCantidad(l.producto, l.cantidad - 1)" aria-label="Quitar uno">
+                  <app-icono nombre="menos" [tamano]="14" />
+                </button>
+                <input
+                  type="number"
+                  min="1"
+                  [max]="l.producto.stockActual"
+                  [value]="l.cantidad"
+                  (change)="cambiarCantidad(l.producto, +$any($event.target).value)"
+                  aria-label="Cantidad"
+                />
+                <button
+                  type="button"
+                  (click)="cambiarCantidad(l.producto, l.cantidad + 1)"
+                  [disabled]="l.cantidad >= l.producto.stockActual"
+                  aria-label="Agregar uno"
+                >
+                  <app-icono nombre="mas" [tamano]="14" />
+                </button>
+              </div>
+              <span class="linea-importe">{{ importe(l) | currency }}</span>
+            </div>
+          } @empty {
+            <div class="carrito-vacio">
+              <app-icono nombre="carrito" [tamano]="36" />
+              <p>Agrega productos desde el catálogo.</p>
+            </div>
+          }
+        </div>
+
+        <div class="carrito-datos">
+          <label class="campo">
+            <span class="campo-etiqueta">Cliente</span>
+            <select [(ngModel)]="idCliente">
+              <option [ngValue]="null">Público general</option>
+              @for (c of clientes(); track c.idCliente) {
+                <option [ngValue]="c.idCliente">{{ c.nombre }} {{ c.apellido }}{{ c.correo ? ' ✉' : '' }}</option>
+              }
+            </select>
+          </label>
+          <div class="campos-par">
+            <label class="campo">
+              <span class="campo-etiqueta">Atiende <b class="requerido">*</b></span>
+              <select [(ngModel)]="idEmpleado">
+                @for (e of empleados(); track e.idEmpleado) {
+                  <option [ngValue]="e.idEmpleado">{{ e.nombre }} {{ e.apellido }}</option>
+                }
+              </select>
+            </label>
+            <label class="campo">
+              <span class="campo-etiqueta">Pago <b class="requerido">*</b></span>
+              <select [(ngModel)]="idMetodoPago">
+                @for (m of metodos(); track m.idMetodoPago) {
+                  <option [ngValue]="m.idMetodoPago">{{ m.nombre }}</option>
+                }
+              </select>
+            </label>
+          </div>
+        </div>
+
+        <div class="carrito-totales">
+          <div><span>Subtotal ({{ piezas() }} {{ piezas() === 1 ? 'pieza' : 'piezas' }})</span><span>{{ totales().subtotal | currency }}</span></div>
+          <div><span>IVA 16%</span><span>{{ totales().iva | currency }}</span></div>
+          <div class="carrito-total"><span>Total</span><span>{{ totales().total | currency }}</span></div>
+        </div>
+
+        <button
+          type="button"
+          class="btn btn-grande btn-bloque"
+          [disabled]="!carrito().length || !idEmpleado || !idMetodoPago || cobrando()"
+          (click)="cobrar()"
+        >
+          @if (cobrando()) {
+            <span class="girador"></span> Registrando venta…
+          } @else {
+            <app-icono nombre="dinero" /> Cobrar {{ totales().total | currency }}
+          }
+        </button>
+      </aside>
+    </div>
+  }
+</section>
+
+@if (resultado(); as r) {
+  <div class="modal-fondo">
+    <div class="modal modal-ticket" role="dialog" aria-modal="true">
+      <div class="venta-exito">
+        <span class="venta-exito-icono"><app-icono nombre="check" [tamano]="26" /></span>
+        <h2>Venta #{{ r.venta.idVenta }} registrada</h2>
+        @if (r.venta.cliente?.correo) {
+          @if (r.correoEnviado) {
+            <p class="aviso aviso-ok">
+              <app-icono nombre="correo" />
+              <span>{{ r.mensajeCorreo || 'Ticket enviado por correo.' }}</span>
+            </p>
+          } @else {
+            <div class="aviso aviso-error">
+              <app-icono nombre="alerta" />
+              <div>
+                La venta se registró, pero no se pudo enviar el ticket a {{ r.venta.cliente?.correo }}.
+                @if (r.mensajeCorreo) {
+                  <details>
+                    <summary>Ver detalle</summary>
+                    {{ r.mensajeCorreo }}
+                  </details>
+                }
+              </div>
+            </div>
+          }
+        }
+      </div>
+      <div class="modal-cuerpo zona-impresion">
+        <app-ticket [venta]="r.venta" [detalles]="r.detalles" />
+      </div>
+      <div class="modal-pie">
+        <a class="btn btn-secundario" routerLink="/ventas">Ver ventas</a>
+        <button class="btn btn-secundario" type="button" (click)="imprimir()">Imprimir</button>
+        <button class="btn" type="button" (click)="nuevaVenta()"><app-icono nombre="mas" /> Nueva venta</button>
+      </div>
+    </div>
+  </div>
+}

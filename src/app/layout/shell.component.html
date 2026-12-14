@@ -1,0 +1,74 @@
+<div class="shell" [class.menu-abierto]="menuAbierto()">
+  <aside class="sidebar">
+    <a class="marca" routerLink="/inicio">
+      <span class="marca-logo"><app-icono nombre="tienda" [tamano]="22" /></span>
+      <span class="marca-texto">
+        <strong>La Esperanza</strong>
+        <small>Abarrotes · Punto de venta</small>
+      </span>
+    </a>
+
+    <nav class="nav">
+      @for (grupo of menu; track grupo.titulo) {
+        <p class="nav-grupo">{{ grupo.titulo }}</p>
+        @for (item of grupo.items; track item.ruta) {
+          <a class="nav-item" [routerLink]="item.ruta" routerLinkActive="activo" (click)="menuAbierto.set(false)">
+            <app-icono [nombre]="item.icono" />
+            <span>{{ item.texto }}</span>
+          </a>
+        }
+      }
+    </nav>
+
+    <a class="nav-item nav-swagger" [href]="swagger" target="_blank" rel="noopener">
+      <app-icono nombre="externo" />
+      <span>Documentación del API</span>
+    </a>
+  </aside>
+
+  <div class="fondo-menu" (click)="menuAbierto.set(false)"></div>
+
+  <div class="principal">
+    <header class="barra-superior">
+      <button class="icon-btn boton-menu" type="button" (click)="menuAbierto.set(!menuAbierto())" aria-label="Abrir menú">
+        <app-icono nombre="menu" [tamano]="22" />
+      </button>
+
+      <div class="barra-derecha">
+        @switch (estadoApi.estado()) {
+          @case ('en-linea') {
+            <span class="estado estado-ok"><i></i>API en línea</span>
+          }
+          @case ('sin-conexion') {
+            <button class="estado estado-error" type="button" (click)="estadoApi.verificar()" title="Reintentar">
+              <i></i>API sin conexión · reintentar
+            </button>
+          }
+          @default {
+            <span class="estado estado-espera"><i></i>Conectando…</span>
+          }
+        }
+      </div>
+    </header>
+
+    @if (carga.activo()) {
+      <div class="progreso" role="progressbar" aria-label="Cargando"></div>
+    }
+
+    @if (estadoApi.estado() === 'despertando') {
+      <div class="aviso aviso-info aviso-barra">
+        <app-icono nombre="info" />
+        <span>
+          El servidor en Render estaba en reposo y se está activando. La primera respuesta puede tardar cerca de un minuto.
+        </span>
+      </div>
+    }
+
+    <main class="contenido">
+      <router-outlet />
+    </main>
+  </div>
+</div>
+
+<app-toasts />
+<app-confirmacion />

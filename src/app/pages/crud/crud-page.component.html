@@ -1,0 +1,180 @@
+@let c = cfg();
+<section class="pagina">
+  <header class="pagina-cabeza">
+    <div class="pagina-titulo">
+      <span class="pagina-icono"><app-icono [nombre]="c.icono" [tamano]="22" /></span>
+      <div>
+        <h1>{{ c.titulo }}</h1>
+        <p>{{ c.descripcion }}</p>
+      </div>
+    </div>
+    <button class="btn" type="button" (click)="nuevo()">
+      <app-icono nombre="mas" />
+      {{ c.articulo === 'la' ? 'Nueva' : 'Nuevo' }} {{ c.singular }}
+    </button>
+  </header>
+
+  <div class="tarjeta">
+    <div class="tabla-herramientas">
+      <label class="buscador">
+        <app-icono nombre="buscar" />
+        <input
+          type="search"
+          [placeholder]="'Buscar ' + c.titulo.toLowerCase() + '…'"
+          [value]="busqueda()"
+          (input)="busqueda.set($any($event.target).value)"
+        />
+      </label>
+      <span class="texto-tenue">{{ filtradas().length }} de {{ filas().length }} registros</span>
+      <button class="icon-btn" type="button" (click)="cargar()" title="Recargar" aria-label="Recargar">
+        <app-icono nombre="recargar" />
+      </button>
+    </div>
+
+    @if (cargando()) {
+      <div class="esqueleto-tabla">
+        @for (i of [1, 2, 3, 4, 5]; track i) {
+          <div class="esqueleto"></div>
+        }
+      </div>
+    } @else if (error()) {
+      <div class="vacio">
+        <app-icono nombre="alerta" [tamano]="32" />
+        <p>No se pudo cargar la información.</p>
+        <button class="btn btn-secundario" type="button" (click)="cargar()">Reintentar</button>
+      </div>
+    } @else if (filtradas().length === 0) {
+      <div class="vacio">
+        <app-icono [nombre]="c.icono" [tamano]="32" />
+        <p>{{ busqueda() ? 'Ningún registro coincide con la búsqueda.' : 'Aún no hay registros.' }}</p>
+      </div>
+    } @else {
+      <div class="tabla-contenedor">
+        <table class="tabla">
+          <thead>
+            <tr>
+              @for (col of c.columnas; track col.titulo) {
+                <th [class.num]="col.tipo === 'dinero' || col.tipo === 'stock'">{{ col.titulo }}</th>
+              }
+              <th class="acciones"><span class="sr-only">Acciones</span></th>
+            </tr>
+          </thead>
+          <tbody>
+            @for (fila of filtradas(); track idDe(fila)) {
+              <tr>
+                @for (col of c.columnas; track col.titulo) {
+                  @let v = col.valor(fila);
+                  @switch (col.tipo) {
+                    @case ('dinero') {
+                      <td class="num">{{ v === null || v === undefined ? '—' : ($any(v) | currency) }}</td>
+                    }
+                    @case ('fecha') {
+                      <td>{{ v ? ($any(v) | date: 'dd/MM/yyyy') : '—' }}</td>
+                    }
+                    @case ('id') {
+                      <td class="texto-tenue">#{{ v }}</td>
+                    }
+                    @case ('stock') {
+                      <td class="num">
+                        <span class="insignia" [class.insignia-peligro]="v === 0" [class.insignia-aviso]="v !== 0 && esStockBajo(fila)" [class.insignia-ok]="!esStockBajo(fila)">
+                          {{ v }} {{ fila['unidadMedida'] }}
+                        </span>
+                      </td>
+                    }
+                    @default {
+                      <td>
+                        <span class="celda-principal">{{ v || '—' }}</span>
+                        @if (col.secundaria && col.secundaria(fila)) {
+                          <small class="celda-secundaria">{{ col.secundaria(fila) }}</small>
+                        }
+                      </td>
+                    }
+                  }
+                }
+                <td class="acciones">
+                  <button class="icon-btn" type="button" (click)="editar(fila)" title="Editar" aria-label="Editar">
+                    <app-icono nombre="editar" />
+                  </button>
+                  <button class="icon-btn icon-btn-peligro" type="button" (click)="eliminar(fila)" title="Eliminar" aria-label="Eliminar">
+                    <app-icono nombre="borrar" />
+                  </button>
+                </td>
+              </tr>
+            }
+          </tbody>
+        </table>
+      </div>
+    }
+  </div>
+</section>
+
+@if (modalAbierto()) {
+  <div class="modal-fondo" (click)="cerrar()">
+    <form class="modal" [formGroup]="form" (ngSubmit)="guardar()" (click)="$event.stopPropagation()" role="dialog" aria-modal="true" novalidate>
+      <div class="modal-cabeza">
+        <h2>{{ editandoId() === null ? (c.articulo === 'la' ? 'Nueva' : 'Nuevo') : 'Editar' }} {{ c.singular }}</h2>
+        <button class="icon-btn" type="button" (click)="cerrar()" aria-label="Cerrar"><app-icono nombre="cerrar" /></button>
+      </div>
+
+      <div class="modal-cuerpo form-rejilla">
+        @for (campo of c.campos; track campo.clave) {
+          <label class="campo" [class.campo-completo]="campo.ancho === 'completo'" [class.campo-error]="invalido(campo.clave)">
+            <span class="campo-etiqueta">
+              {{ campo.etiqueta }}
+              @if (campo.requerido) {
+                <b class="requerido">*</b>
+              }
+            </span>
+            @switch (campo.tipo) {
+              @case ('area') {
+                <textarea rows="3" [formControlName]="campo.clave" [attr.maxlength]="campo.max"></textarea>
+              }
+              @case ('seleccion') {
+                <select [formControlName]="campo.clave">
+                  <option [ngValue]="null" disabled>Selecciona…</option>
+                  @for (op of opcionesDe(campo); track $index) {
+                    <option [ngValue]="op[campo.origen!.id]">{{ op[campo.origen!.texto] }}</option>
+                  }
+                </select>
+              }
+              @case ('dinero') {
+                <div class="entrada-prefijo">
+                  <span>$</span>
+                  <input type="number" step="0.01" min="0" [formControlName]="campo.clave" />
+                </div>
+              }
+              @case ('numero') {
+                <input type="number" step="1" min="0" [formControlName]="campo.clave" />
+              }
+              @case ('fecha') {
+                <input type="date" [formControlName]="campo.clave" />
+              }
+              @case ('correo') {
+                <input type="email" [formControlName]="campo.clave" [attr.maxlength]="campo.max" />
+              }
+              @default {
+                <input type="text" [formControlName]="campo.clave" [attr.maxlength]="campo.max" />
+              }
+            }
+            @if (invalido(campo.clave)) {
+              <small class="campo-mensaje">{{ errorDe(campo) }}</small>
+            } @else if (campo.ayuda) {
+              <small class="campo-ayuda">{{ campo.ayuda }}</small>
+            }
+          </label>
+        }
+      </div>
+
+      <div class="modal-pie">
+        <button class="btn btn-secundario" type="button" (click)="cerrar()">Cancelar</button>
+        <button class="btn" type="submit" [disabled]="guardando()">
+          @if (guardando()) {
+            <span class="girador"></span> Guardando…
+          } @else {
+            <app-icono nombre="check" /> Guardar
+          }
+        </button>
+      </div>
+    </form>
+  </div>
+}

@@ -1,0 +1,70 @@
+<section class="pagina pagina-angosta">
+  <header class="pagina-cabeza">
+    <div class="pagina-titulo">
+      <span class="pagina-icono"><app-icono nombre="correo" [tamano]="22" /></span>
+      <div>
+        <h1>Enviar correo</h1>
+        <p>Envía un mensaje con un archivo adjunto opcional a través del servidor SMTP del API.</p>
+      </div>
+    </div>
+  </header>
+
+  @if (respuesta(); as r) {
+    <div class="aviso aviso-ok">
+      <app-icono nombre="check" />
+      <span>{{ r.mensaje }} → <strong>{{ r.destinatario }}</strong>{{ r.adjunto ? ' (adjunto: ' + r.adjunto + ')' : '' }}</span>
+    </div>
+  }
+
+  <form class="tarjeta form-rejilla" [formGroup]="form" (ngSubmit)="enviar()" novalidate>
+    <label class="campo campo-completo" [class.campo-error]="invalido('destinatario')">
+      <span class="campo-etiqueta">Destinatario <b class="requerido">*</b></span>
+      <input type="email" formControlName="destinatario" placeholder="cliente@correo.com" />
+      @if (invalido('destinatario')) {
+        <small class="campo-mensaje">Escribe un correo válido.</small>
+      }
+    </label>
+
+    <label class="campo campo-completo" [class.campo-error]="invalido('asunto')">
+      <span class="campo-etiqueta">Asunto <b class="requerido">*</b></span>
+      <input type="text" formControlName="asunto" maxlength="150" placeholder="Promociones de la semana" />
+      @if (invalido('asunto')) {
+        <small class="campo-mensaje">El asunto es obligatorio.</small>
+      }
+    </label>
+
+    <label class="campo campo-completo" [class.campo-error]="invalido('mensaje')">
+      <span class="campo-etiqueta">Mensaje <b class="requerido">*</b></span>
+      <textarea rows="7" formControlName="mensaje" placeholder="Escribe el mensaje…"></textarea>
+      @if (invalido('mensaje')) {
+        <small class="campo-mensaje">El mensaje es obligatorio.</small>
+      }
+    </label>
+
+    <div class="campo campo-completo">
+      <span class="campo-etiqueta">Archivo adjunto</span>
+      <div class="adjunto">
+        <label class="btn btn-secundario">
+          <input type="file" class="sr-only" (change)="alElegir($event)" />
+          <app-icono nombre="clip" /> Elegir archivo
+        </label>
+        @if (adjunto(); as f) {
+          <span class="insignia">{{ f.name }} · {{ tamano(f.size) }}</span>
+          <button class="icon-btn" type="button" (click)="adjunto.set(null)" aria-label="Quitar adjunto"><app-icono nombre="cerrar" [tamano]="16" /></button>
+        } @else {
+          <span class="texto-tenue">Ninguno (máximo 5 MB)</span>
+        }
+      </div>
+    </div>
+
+    <div class="form-acciones campo-completo">
+      <button class="btn btn-grande" type="submit" [disabled]="enviando()">
+        @if (enviando()) {
+          <span class="girador"></span> Enviando…
+        } @else {
+          <app-icono nombre="enviar" /> Enviar correo
+        }
+      </button>
+    </div>
+  </form>
+</section>

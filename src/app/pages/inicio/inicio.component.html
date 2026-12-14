@@ -118,7 +118,7 @@
                 <small>{{ p.proveedor.nombreEmpresa }} · mínimo {{ p.stockMinimo }}</small>
               </div>
               <span class="insignia" [class.insignia-peligro]="p.stockActual === 0" [class.insignia-aviso]="p.stockActual > 0">
-                {{ p.stockActual }} {{ p.unidadMedida }}
+                {{ p.stockActual | unidad: p.unidadMedida }}
               </span>
             </li>
           } @empty {

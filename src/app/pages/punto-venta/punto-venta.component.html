@@ -86,7 +86,7 @@
       </div>
 
       <!-- Carrito -->
-      <aside class="tarjeta pos-carrito">
+      <aside class="tarjeta pos-carrito" id="venta-actual" #carritoRef>
         <div class="carrito-cabeza">
           <h2>Venta actual</h2>
           @if (carrito().length) {
@@ -182,6 +182,13 @@
         </button>
       </aside>
     </div>
+  }
+  @if (carrito().length && !carritoVisible()) {
+    <a class="pos-barra-movil" href="#venta-actual" (click)="irAlCarrito($event)">
+      <span class="pos-barra-cuenta">{{ piezas() }}</span>
+      <span>Ver venta</span>
+      <strong>{{ totales().total | currency }}</strong>
+    </a>
   }
 </section>
 

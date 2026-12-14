@@ -1,3 +1,4 @@
+import { UnidadPipe } from '../../shared/unidad.pipe';
 import { CurrencyPipe, DatePipe } from '@angular/common';
 import { ChangeDetectionStrategy, Component, OnInit, computed, inject, signal } from '@angular/core';
 import { RouterLink } from '@angular/router';
@@ -15,7 +16,7 @@ interface Barra {
 
 @Component({
   selector: 'app-inicio',
-  imports: [CurrencyPipe, DatePipe, RouterLink, IconoComponent],
+  imports: [CurrencyPipe, DatePipe, RouterLink, IconoComponent, UnidadPipe],
   changeDetection: ChangeDetectionStrategy.OnPush,
   templateUrl: './inicio.component.html',
 })

@@ -33,6 +33,10 @@
       <button class="icon-btn boton-menu" type="button" (click)="menuAbierto.set(!menuAbierto())" aria-label="Abrir menú">
         <app-icono nombre="menu" [tamano]="22" />
       </button>
+      <a class="marca-movil" routerLink="/inicio">
+        <span class="marca-logo"><app-icono nombre="tienda" [tamano]="18" /></span>
+        <strong>La Esperanza</strong>
+      </a>
 
       <div class="barra-derecha">
         @switch (estadoApi.estado()) {

@@ -50,7 +50,7 @@
       </div>
     } @else {
       <div class="tabla-contenedor">
-        <table class="tabla">
+        <table class="tabla tabla-tarjetas">
           <thead>
             <tr>
               @for (col of c.columnas; track col.titulo) {
@@ -62,28 +62,28 @@
           <tbody>
             @for (fila of filtradas(); track idDe(fila)) {
               <tr>
-                @for (col of c.columnas; track col.titulo) {
+                @for (col of c.columnas; track col.titulo; let primera = $first) {
                   @let v = col.valor(fila);
                   @switch (col.tipo) {
                     @case ('dinero') {
-                      <td class="num">{{ v === null || v === undefined ? '—' : ($any(v) | currency) }}</td>
+                      <td class="num" [attr.data-etiqueta]="col.titulo">{{ v === null || v === undefined ? '—' : ($any(v) | currency) }}</td>
                     }
                     @case ('fecha') {
-                      <td>{{ v ? ($any(v) | date: 'dd/MM/yyyy') : '—' }}</td>
+                      <td [attr.data-etiqueta]="col.titulo">{{ v ? ($any(v) | date: 'dd/MM/yyyy') : '—' }}</td>
                     }
                     @case ('id') {
-                      <td class="texto-tenue">#{{ v }}</td>
+                      <td class="texto-tenue" [attr.data-etiqueta]="col.titulo">#{{ v }}</td>
                     }
                     @case ('stock') {
-                      <td class="num">
+                      <td class="num" [attr.data-etiqueta]="col.titulo">
                         <span class="insignia" [class.insignia-peligro]="v === 0" [class.insignia-aviso]="v !== 0 && esStockBajo(fila)" [class.insignia-ok]="!esStockBajo(fila)">
-                          {{ v }} {{ fila['unidadMedida'] }}
+                          {{ $any(v) | unidad: fila['unidadMedida'] }}
                         </span>
                       </td>
                     }
                     @default {
-                      <td>
-                        <span class="celda-principal">{{ v || '—' }}</span>
+                      <td [class.celda-titulo]="primera" [attr.data-etiqueta]="primera ? null : col.titulo">
+                        <span [class.celda-principal]="primera">{{ v || '—' }}</span>
                         @if (col.secundaria && col.secundaria(fila)) {
                           <small class="celda-secundaria">{{ col.secundaria(fila) }}</small>
                         }

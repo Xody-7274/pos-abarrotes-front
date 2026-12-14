@@ -1,5 +1,5 @@
 import { CurrencyPipe } from '@angular/common';
-import { ChangeDetectionStrategy, Component, OnInit, computed, inject, signal } from '@angular/core';
+import { ChangeDetectionStrategy, Component, DestroyRef, ElementRef, OnInit, computed, effect, inject, signal, viewChild } from '@angular/core';
 import { FormsModule } from '@angular/forms';
 import { RouterLink } from '@angular/router';
 import { forkJoin } from 'rxjs';
@@ -59,6 +59,28 @@ export class PuntoVentaComponent implements OnInit {
   );
 
   protected readonly piezas = computed(() => this.carrito().reduce((s, l) => s + l.cantidad, 0));
+
+  /** El carrito ya está en pantalla: la barra flotante de móvil sobra. */
+  protected readonly carritoVisible = signal(false);
+  private readonly carritoRef = viewChild<ElementRef<HTMLElement>>('carritoRef');
+
+  constructor() {
+    let observador: IntersectionObserver | undefined;
+    effect(() => {
+      const el = this.carritoRef()?.nativeElement;
+      observador?.disconnect();
+      if (!el || typeof IntersectionObserver === 'undefined') return;
+      observador = new IntersectionObserver(([e]) => this.carritoVisible.set(e.isIntersecting), { threshold: 0.15 });
+      observador.observe(el);
+    });
+    inject(DestroyRef).onDestroy(() => observador?.disconnect());
+  }
+
+  /** En pantallas angostas el carrito queda debajo del catálogo: desplaza hasta él. */
+  protected irAlCarrito(evento: Event): void {
+    evento.preventDefault();
+    document.getElementById('venta-actual')?.scrollIntoView({ behavior: 'smooth', block: 'start' });
+  }
 
   ngOnInit(): void {
     this.cargar();

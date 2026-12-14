@@ -1,3 +1,4 @@
+import { UnidadPipe } from '../../shared/unidad.pipe';
 import { CurrencyPipe, DatePipe } from '@angular/common';
 import { ChangeDetectionStrategy, Component, OnInit, computed, inject, input, signal } from '@angular/core';
 import { FormControl, FormGroup, ReactiveFormsModule, ValidatorFn, Validators } from '@angular/forms';
@@ -11,7 +12,7 @@ import { CONFIGS, Campo, ConfigCrud, Registro } from './crud-config';
 /** Pantalla de catálogo reutilizable: tabla con búsqueda + formulario modal de alta/edición. */
 @Component({
   selector: 'app-crud-page',
-  imports: [ReactiveFormsModule, CurrencyPipe, DatePipe, IconoComponent],
+  imports: [ReactiveFormsModule, CurrencyPipe, DatePipe, IconoComponent, UnidadPipe],
   changeDetection: ChangeDetectionStrategy.OnPush,
   templateUrl: './crud-page.component.html',
   host: { '(document:keydown.escape)': 'cerrar()' },

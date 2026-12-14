@@ -53,7 +53,7 @@
       </div>
     } @else {
       <div class="tabla-contenedor">
-        <table class="tabla tabla-clic">
+        <table class="tabla tabla-clic tabla-tarjetas">
           <thead>
             <tr>
               <th>Folio</th>
@@ -70,14 +70,14 @@
           <tbody>
             @for (v of filtradas(); track v.idVenta) {
               <tr (click)="ver(v)">
-                <td><strong>#{{ v.idVenta }}</strong></td>
-                <td>{{ v.fechaVenta | date: 'dd/MM/yyyy HH:mm' }}</td>
-                <td>{{ v.cliente ? v.cliente.nombre + ' ' + (v.cliente.apellido ?? '') : 'Público general' }}</td>
-                <td>{{ v.empleado.nombre }} {{ v.empleado.apellido }}</td>
-                <td><span class="insignia">{{ v.metodoPago.nombre }}</span></td>
-                <td class="num">{{ v.subtotal | currency }}</td>
-                <td class="num texto-tenue">{{ v.iva | currency }}</td>
-                <td class="num"><strong>{{ v.total | currency }}</strong></td>
+                <td class="celda-titulo"><strong>#{{ v.idVenta }}</strong></td>
+                <td data-etiqueta="Fecha">{{ v.fechaVenta | date: 'dd/MM/yyyy HH:mm' }}</td>
+                <td data-etiqueta="Cliente">{{ v.cliente ? v.cliente.nombre + ' ' + (v.cliente.apellido ?? '') : 'Público general' }}</td>
+                <td data-etiqueta="Atendió">{{ v.empleado.nombre }} {{ v.empleado.apellido }}</td>
+                <td data-etiqueta="Pago"><span class="insignia">{{ v.metodoPago.nombre }}</span></td>
+                <td class="num" data-etiqueta="Subtotal">{{ v.subtotal | currency }}</td>
+                <td class="num texto-tenue" data-etiqueta="IVA">{{ v.iva | currency }}</td>
+                <td class="num" data-etiqueta="Total"><strong>{{ v.total | currency }}</strong></td>
                 <td class="acciones">
                   <button class="icon-btn" type="button" title="Ver detalle" aria-label="Ver detalle"><app-icono nombre="ver" /></button>
                 </td>

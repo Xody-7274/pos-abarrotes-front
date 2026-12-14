@@ -1,0 +1,1013 @@
+From dd8f50afc18bc7f9e8eaea44b7af5351174f1bb2 Mon Sep 17 00:00:00 2001
+From: Claude <noreply@anthropic.com>
+Date: Mon, 14 Dec 2026 15:45:36 -0600
+Subject: [PATCH 1/2] =?UTF-8?q?Configuraci=C3=B3n=20para=20desplegar=20en?=
+ =?UTF-8?q?=20Netlify?=
+MIME-Version: 1.0
+Content-Type: text/plain; charset=UTF-8
+Content-Transfer-Encoding: 8bit
+
+Agrega netlify.toml (build, publicación, Node 20, redirección SPA, caché y cabeceras),
+documenta el despliegue y corrige referencias a proxy.conf.json.
+
+Co-Authored-By: Claude Sonnet 5.5 <noreply@anthropic.com>
+Claude-Session: https://claude.ai/code/session_01GFAzKEdtNevdQY91M4r868
+---
+ README.md                                   |  6 ++++
+ docs/backend-cors/CorsConfig.java           |  2 +-
+ docs/backend-cors/README.md                 |  4 +--
+ netlify.toml                                | 40 +++++++++++++++++++++
+ src/environments/environment.development.ts |  2 +-
+ 5 files changed, 50 insertions(+), 4 deletions(-)
+ create mode 100644 netlify.toml
+
+diff --git a/README.md b/README.md
+index 94ed9b0..b408821 100644
+--- a/README.md
++++ b/README.md
+@@ -43,6 +43,12 @@ La versión de producción llama directo a `https://pos-abarrotes-api.onrender.c
+ (`src/environments/environment.ts`). Para eso el API debe permitir CORS: ver
+ [`docs/backend-cors/`](docs/backend-cors/README.md) (una clase y una variable de entorno).
+ 
++**Netlify:** el repositorio ya incluye `netlify.toml` (comando de build, carpeta de publicación, Node 20 y
++la regla `/* → /index.html` para las rutas de Angular). Solo hay que importar el repositorio en Netlify
++(*Add new site → Import an existing project*) y desplegar. Después, agrega el dominio que te asigne
++Netlify (`https://<tu-sitio>.netlify.app`) a `CORS_ORIGINS` en el API (ver abajo); sin eso el navegador
++bloquea las peticiones y aparece el aviso de CORS.
++
+ **Render (Static Site):** Build command `npm ci && npm run build`, Publish directory
+ `dist/pos-abarrotes-front/browser`, y en *Redirects/Rewrites* agrega `/*` → `/index.html` (Rewrite) para
+ que funcionen las rutas al recargar la página.
+diff --git a/docs/backend-cors/CorsConfig.java b/docs/backend-cors/CorsConfig.java
+index c46598b..d8012ce 100644
+--- a/docs/backend-cors/CorsConfig.java
++++ b/docs/backend-cors/CorsConfig.java
+@@ -8,7 +8,7 @@ import org.springframework.web.servlet.config.annotation.WebMvcConfigurer;
+ /**
+  * Permite que el front en Angular (otro dominio) consuma el API desde el navegador.
+  * Los orígenes se leen de la variable de entorno CORS_ORIGINS, separados por comas, p. ej.
+- * CORS_ORIGINS=http://localhost:4200,https://pos-abarrotes-front.onrender.com
++ * CORS_ORIGINS=http://localhost:4200,https://<tu-sitio>.netlify.app
+  */
+ @Configuration
+ public class CorsConfig implements WebMvcConfigurer {
+diff --git a/docs/backend-cors/README.md b/docs/backend-cors/README.md
+index 2c60c67..6d152b9 100644
+--- a/docs/backend-cors/README.md
++++ b/docs/backend-cors/README.md
+@@ -1,7 +1,7 @@
+ # Habilitar CORS en el API (pos-abarrotes-api)
+ 
+ El API actual **no tiene CORS configurado**. En desarrollo no importa porque `ng serve` usa un
+-proxy (`proxy.conf.json`), pero cuando el front se publique en su propio dominio (Render, Vercel,
++proxy (`proxy.conf.mjs`), pero cuando el front se publique en su propio dominio (Render, Vercel,
+ Netlify…) el navegador bloqueará las peticiones si el API no lo permite.
+ 
+ 1. Copia `CorsConfig.java` a `src/main/java/com/ipn/mx/posabarrotes/config/` del repositorio del API.
+@@ -15,7 +15,7 @@ Netlify…) el navegador bloqueará las peticiones si el API no lo permite.
+ 3. En Render (servicio del API → Environment) agrega la variable:
+ 
+    ```
+-   CORS_ORIGINS=http://localhost:4200,https://<dominio-del-front>
++   CORS_ORIGINS=http://localhost:4200,https://<tu-sitio>.netlify.app
+    ```
+ 
+ 4. Haz commit, push y espera el redeploy.
+diff --git a/netlify.toml b/netlify.toml
+new file mode 100644
+index 0000000..aba1d27
+--- /dev/null
++++ b/netlify.toml
+@@ -0,0 +1,40 @@
++# Configuración de Netlify para el front (Angular 19).
++# Netlify la lee automáticamente al importar el repositorio.
++
++[build]
++  command = "npm ci && npm run build"
++  publish = "dist/pos-abarrotes-front/browser"
++
++[build.environment]
++  NODE_VERSION = "20"
++
++# Rutas de Angular (/ventas, /productos…): sin esto, recargar la página o abrir un enlace
++# directo devuelve 404 porque esos archivos no existen físicamente.
++[[redirects]]
++  from = "/*"
++  to = "/index.html"
++  status = 200
++
++# Los archivos con hash en el nombre nunca cambian: caché de un año.
++[[headers]]
++  for = "/*.js"
++  [headers.values]
++    Cache-Control = "public, max-age=31536000, immutable"
++
++[[headers]]
++  for = "/*.css"
++  [headers.values]
++    Cache-Control = "public, max-age=31536000, immutable"
++
++# El index.html sí debe revalidarse para que cada despliegue se vea de inmediato.
++[[headers]]
++  for = "/index.html"
++  [headers.values]
++    Cache-Control = "public, max-age=0, must-revalidate"
++
++[[headers]]
++  for = "/*"
++  [headers.values]
++    X-Content-Type-Options = "nosniff"
++    X-Frame-Options = "DENY"
++    Referrer-Policy = "strict-origin-when-cross-origin"
+diff --git a/src/environments/environment.development.ts b/src/environments/environment.development.ts
+index eebc473..9f2c29f 100644
+--- a/src/environments/environment.development.ts
++++ b/src/environments/environment.development.ts
+@@ -1,6 +1,6 @@
+ /**
+  * Configuración de desarrollo (ng serve).
+- * apiUrl vacío: las peticiones van a /api/... y el proxy de Angular (proxy.conf.json)
++ * apiUrl vacío: las peticiones van a /api/... y el proxy de Angular (proxy.conf.mjs)
+  * las reenvía al API, así no hace falta CORS mientras se desarrolla.
+  */
+ export const environment = {
+-- 
+2.43.0
+
+
+From 7b40f98d35592e6d954066a496488c9eb0a99e82 Mon Sep 17 00:00:00 2001
+From: Claude <noreply@anthropic.com>
+Date: Mon, 14 Dec 2026 16:14:58 -0600
+Subject: [PATCH 2/2] =?UTF-8?q?Generaci=C3=B3n=20de=20documentos=20PDF=20e?=
+ =?UTF-8?q?n=20el=20front=20(ticket=20de=20venta=20y=20reporte=20de=20vent?=
+ =?UTF-8?q?as)?=
+MIME-Version: 1.0
+Content-Type: text/plain; charset=UTF-8
+Content-Transfer-Encoding: 8bit
+
+Usa jsPDF + jspdf-autotable con carga diferida. Botones 'Descargar PDF' en el
+punto de venta y en el detalle de ventas, y 'Reporte PDF' en el historial.
+
+Co-Authored-By: Claude Sonnet 5.5 <noreply@anthropic.com>
+Claude-Session: https://claude.ai/code/session_01GFAzKEdtNevdQY91M4r868
+---
+ README.md                                     |   5 +
+ angular.json                                  |   9 +-
+ package-lock.json                             | 253 +++++++++++++++++-
+ package.json                                  |   2 +
+ src/app/core/pdf-documentos.ts                | 202 ++++++++++++++
+ src/app/core/pdf.service.ts                   |  35 +++
+ .../punto-venta/punto-venta.component.html    |   1 +
+ .../punto-venta/punto-venta.component.ts      |   6 +
+ src/app/pages/ventas/ventas.component.html    |   6 +-
+ src/app/pages/ventas/ventas.component.ts      |  10 +
+ src/styles.scss                               |   2 +
+ 11 files changed, 527 insertions(+), 4 deletions(-)
+ create mode 100644 src/app/core/pdf-documentos.ts
+ create mode 100644 src/app/core/pdf.service.ts
+
+diff --git a/README.md b/README.md
+index b408821..c8c71c0 100644
+--- a/README.md
++++ b/README.md
+@@ -18,6 +18,11 @@ formularios reactivos. Sin librerías de UI: el diseño está en `src/styles.scs
+ | `/archivos` | Subida (arrastrar y soltar, máx. 5 MB), filtro por producto, descarga y borrado | `/api/archivos` |
+ | `/correo` | Envío de correo con adjunto opcional | `POST /api/correos/enviar` |
+ 
++**Documentos PDF.** El sistema genera PDFs en el navegador con jsPDF + jspdf-autotable (carga diferida,
++no afecta el peso inicial): el **ticket de venta** (botón *Descargar PDF* al cobrar y en el detalle de
++cada venta) y el **reporte de ventas** (botón *Reporte PDF* en `/ventas`, respeta la búsqueda activa).
++El código está en `src/app/core/pdf-documentos.ts` y `pdf.service.ts`.
++
+ Los errores del API (`{ estado, mensaje }`: 400, 404, 409, 413, 500) se muestran como avisos. Si el
+ servicio de Render está dormido, la barra superior avisa que el servidor se está activando.
+ 
+diff --git a/angular.json b/angular.json
+index 338d292..318f127 100644
+--- a/angular.json
++++ b/angular.json
+@@ -59,7 +59,14 @@
+             "styles": [
+               "src/styles.scss"
+             ],
+-            "scripts": []
++            "scripts": [],
++            "allowedCommonJsDependencies": [
++              "canvg",
++              "html2canvas",
++              "core-js",
++              "raf",
++              "rgbcolor"
++            ]
+           },
+           "configurations": {
+             "production": {
+diff --git a/package-lock.json b/package-lock.json
+index 7917501..e89f658 100644
+--- a/package-lock.json
++++ b/package-lock.json
+@@ -15,6 +15,8 @@
+         "@angular/platform-browser": "^19.2.0",
+         "@angular/platform-browser-dynamic": "^19.2.0",
+         "@angular/router": "^19.2.0",
++        "jspdf": "^4.2.1",
++        "jspdf-autotable": "^5.0.9",
+         "rxjs": "~7.8.0",
+         "tslib": "^2.3.0",
+         "zone.js": "~0.15.0"
+@@ -2678,7 +2680,7 @@
+       "version": "7.26.10",
+       "resolved": "https://registry.npmjs.org/@babel/runtime/-/runtime-7.26.10.tgz",
+       "integrity": "sha512-2WJMeRQPHKSPemqk/awGrAiuFfzBmOIPXKizAsVhWH9YJqLZ0H+HS4c8loHGgW6utJ3E/ejXQUsiGaQy2NZ9Fw==",
+-      "dev": true,
++      "devOptional": true,
+       "dependencies": {
+         "regenerator-runtime": "^0.14.0"
+       },
+@@ -5790,12 +5792,25 @@
+         "@types/node": "*"
+       }
+     },
++    "node_modules/@types/pako": {
++      "version": "2.0.4",
++      "resolved": "https://registry.npmjs.org/@types/pako/-/pako-2.0.4.tgz",
++      "integrity": "sha512-VWDCbrLeVXJM9fihYodcLiIv0ku+AlOa/TQ1SvYOaBuyrSKgEcro95LJyIsJ4vSo6BXIxOKxiJAat04CmST9Fw==",
++      "license": "MIT"
++    },
+     "node_modules/@types/qs": {
+       "version": "6.15.1",
+       "resolved": "https://registry.npmjs.org/@types/qs/-/qs-6.15.1.tgz",
+       "integrity": "sha512-GZHUBZR9hckSUhrxmp1nG6NwdpM9fCunJwyThLW1X3AyHgd9IlHb6VANpQQqDr2o/qQp6McZ3y/IA2rVzKzSbw==",
+       "dev": true
+     },
++    "node_modules/@types/raf": {
++      "version": "3.4.3",
++      "resolved": "https://registry.npmjs.org/@types/raf/-/raf-3.4.3.tgz",
++      "integrity": "sha512-c4YAvMedbPZ5tEyxzQdMoOhhJ4RD3rngZIdwC2/qDN3d7JpEhB6fiBRKVY1lg5B7Wk+uPBjn5f39j1/2MY1oOw==",
++      "license": "MIT",
++      "optional": true
++    },
+     "node_modules/@types/range-parser": {
+       "version": "1.2.7",
+       "resolved": "https://registry.npmjs.org/@types/range-parser/-/range-parser-1.2.7.tgz",
+@@ -5856,6 +5871,13 @@
+         "@types/node": "*"
+       }
+     },
++    "node_modules/@types/trusted-types": {
++      "version": "2.0.7",
++      "resolved": "https://registry.npmjs.org/@types/trusted-types/-/trusted-types-2.0.7.tgz",
++      "integrity": "sha512-ScaPdn1dQczgbl0QFTeTOmVHFULt394XJgOQNoyVhZ6r2vLnMLJfBPd53SB52T/3G36VI1/g2MZaX0cwDuXsfw==",
++      "license": "MIT",
++      "optional": true
++    },
+     "node_modules/@types/ws": {
+       "version": "8.18.2",
+       "resolved": "https://registry.npmjs.org/@types/ws/-/ws-8.18.2.tgz",
+@@ -6385,6 +6407,16 @@
+       "integrity": "sha512-3oSeUO0TMV67hN1AmbXsK4yaqU7tjiHlbxRDZOpH0KW9+CeX4bRAaX0Anxt0tx2MrpRpWwQaPwIlISEJhYU5Pw==",
+       "dev": true
+     },
++    "node_modules/base64-arraybuffer": {
++      "version": "1.0.2",
++      "resolved": "https://registry.npmjs.org/base64-arraybuffer/-/base64-arraybuffer-1.0.2.tgz",
++      "integrity": "sha512-I3yl4r9QB5ZRY3XuJVEPfc2XhZO6YweFPI+UovAzn+8/hb3oJ6lnysaFcjVpkCPfVWFUDvoZ8kmVDP7WyRtYtQ==",
++      "license": "MIT",
++      "optional": true,
++      "engines": {
++        "node": ">= 0.6.0"
++      }
++    },
+     "node_modules/base64-js": {
+       "version": "1.5.1",
+       "resolved": "https://registry.npmjs.org/base64-js/-/base64-js-1.5.1.tgz",
+@@ -6816,6 +6848,33 @@
+         }
+       ]
+     },
++    "node_modules/canvg": {
++      "version": "3.0.11",
++      "resolved": "https://registry.npmjs.org/canvg/-/canvg-3.0.11.tgz",
++      "integrity": "sha512-5ON+q7jCTgMp9cjpu4Jo6XbvfYwSB2Ow3kzHKfIyJfaCAOHLbdKPQqGKgfED/R5B+3TFFfe8pegYA+b423SRyA==",
++      "license": "MIT",
++      "optional": true,
++      "dependencies": {
++        "@babel/runtime": "^7.12.5",
++        "@types/raf": "^3.4.0",
++        "core-js": "^3.8.3",
++        "raf": "^3.4.1",
++        "regenerator-runtime": "^0.13.7",
++        "rgbcolor": "^1.0.1",
++        "stackblur-canvas": "^2.0.0",
++        "svg-pathdata": "^6.0.3"
++      },
++      "engines": {
++        "node": ">=10.0.0"
++      }
++    },
++    "node_modules/canvg/node_modules/regenerator-runtime": {
++      "version": "0.13.11",
++      "resolved": "https://registry.npmjs.org/regenerator-runtime/-/regenerator-runtime-0.13.11.tgz",
++      "integrity": "sha512-kY1AZVr2Ra+t+piVaJ4gxaFaReZVH40AKNo7UCX6W+dEwBo/2oZJzqfuN1qLq1oL45o56cPaTXELwrTh8Fpggg==",
++      "license": "MIT",
++      "optional": true
++    },
+     "node_modules/chalk": {
+       "version": "4.1.2",
+       "resolved": "https://registry.npmjs.org/chalk/-/chalk-4.1.2.tgz",
+@@ -7257,6 +7316,21 @@
+         "webpack": "^5.1.0"
+       }
+     },
++    "node_modules/core-js": {
++      "version": "3.51.0",
++      "resolved": "https://registry.npmjs.org/core-js/-/core-js-3.51.0.tgz",
++      "integrity": "sha512-7bDKx/5jm5MxzsXxc93g6Z2+4ZsuT/MddrfRmTDJNAkWsYWHU8EVNEsBiIEWnMAMCHMmRfUEjkuo3jeNBOIHRw==",
++      "hasInstallScript": true,
++      "license": "MIT",
++      "optional": true,
++      "engines": {
++        "node": "*"
++      },
++      "funding": {
++        "type": "opencollective",
++        "url": "https://opencollective.com/core-js"
++      }
++    },
+     "node_modules/core-js-compat": {
+       "version": "3.51.0",
+       "resolved": "https://registry.npmjs.org/core-js-compat/-/core-js-compat-3.51.0.tgz",
+@@ -7351,6 +7425,16 @@
+         "node": ">= 8"
+       }
+     },
++    "node_modules/css-line-break": {
++      "version": "2.1.0",
++      "resolved": "https://registry.npmjs.org/css-line-break/-/css-line-break-2.1.0.tgz",
++      "integrity": "sha512-FHcKFCZcAha3LwfVBhCQbW2nCNbkZXn7KVUJcsT5/P8YmfsVja0FMPJr0B903j/E69HUphKiV9iQArX8SDYA4w==",
++      "license": "MIT",
++      "optional": true,
++      "dependencies": {
++        "utrie": "^1.0.2"
++      }
++    },
+     "node_modules/css-loader": {
+       "version": "7.1.2",
+       "resolved": "https://registry.npmjs.org/css-loader/-/css-loader-7.1.2.tgz",
+@@ -7604,6 +7688,16 @@
+         "url": "https://github.com/fb55/domhandler?sponsor=1"
+       }
+     },
++    "node_modules/dompurify": {
++      "version": "3.5.1",
++      "resolved": "https://registry.npmjs.org/dompurify/-/dompurify-3.5.1.tgz",
++      "integrity": "sha512-9fRTM0QJhaSDzR2y4Ym59AW3J3wvNIsQrFQmDilCsExEA/Daks2t5UXh75tE38PB7v8S2/3+JP1UT89Zo9YvEg==",
++      "license": "(MPL-2.0 OR Apache-2.0)",
++      "optional": true,
++      "optionalDependencies": {
++        "@types/trusted-types": "^2.0.7"
++      }
++    },
+     "node_modules/domutils": {
+       "version": "3.2.2",
+       "resolved": "https://registry.npmjs.org/domutils/-/domutils-3.2.2.tgz",
+@@ -8141,6 +8235,17 @@
+         "node": ">= 6"
+       }
+     },
++    "node_modules/fast-png": {
++      "version": "6.4.0",
++      "resolved": "https://registry.npmjs.org/fast-png/-/fast-png-6.4.0.tgz",
++      "integrity": "sha512-kAqZq1TlgBjZcLr5mcN6NP5Rv4V2f22z00c3g8vRrwkcqjerx7BEhPbOnWCPqaHUl2XWQBJQvOT/FQhdMT7X/Q==",
++      "license": "MIT",
++      "dependencies": {
++        "@types/pako": "^2.0.3",
++        "iobuffer": "^5.3.2",
++        "pako": "^2.1.0"
++      }
++    },
+     "node_modules/fast-uri": {
+       "version": "3.1.9",
+       "resolved": "https://registry.npmjs.org/fast-uri/-/fast-uri-3.1.9.tgz",
+@@ -8195,6 +8300,12 @@
+         }
+       }
+     },
++    "node_modules/fflate": {
++      "version": "0.8.4",
++      "resolved": "https://registry.npmjs.org/fflate/-/fflate-0.8.4.tgz",
++      "integrity": "sha512-31zLjOeUJqsPvFbeH42HtJbWsD1yuoqmx8qkBr34rC7FbWbN8R8wdFydoXLcT2zM+LjOdXZxUQ6e7lcub5vuoQ==",
++      "license": "MIT"
++    },
+     "node_modules/fill-range": {
+       "version": "7.1.1",
+       "resolved": "https://registry.npmjs.org/fill-range/-/fill-range-7.1.1.tgz",
+@@ -8701,6 +8812,20 @@
+       "integrity": "sha512-H2iMtd0I4Mt5eYiapRdIDjp+XzelXQ0tFE4JS7YFwFevXXMmOp9myNrUvCg0D6ws8iqkRPBfKHgbwig1SmlLfg==",
+       "dev": true
+     },
++    "node_modules/html2canvas": {
++      "version": "1.4.1",
++      "resolved": "https://registry.npmjs.org/html2canvas/-/html2canvas-1.4.1.tgz",
++      "integrity": "sha512-fPU6BHNpsyIhr8yyMpTLLxAbkaK8ArIBcmZIRiBLiDhjeqvXolaEmDGmELFuX9I4xDcaKKcJl+TKZLqruBbmWA==",
++      "license": "MIT",
++      "optional": true,
++      "dependencies": {
++        "css-line-break": "^2.1.0",
++        "text-segmentation": "^1.0.3"
++      },
++      "engines": {
++        "node": ">=8.0.0"
++      }
++    },
+     "node_modules/htmlparser2": {
+       "version": "10.1.0",
+       "resolved": "https://registry.npmjs.org/htmlparser2/-/htmlparser2-10.1.0.tgz",
+@@ -9008,6 +9133,12 @@
+         "node": "^18.17.0 || >=20.5.0"
+       }
+     },
++    "node_modules/iobuffer": {
++      "version": "5.4.0",
++      "resolved": "https://registry.npmjs.org/iobuffer/-/iobuffer-5.4.0.tgz",
++      "integrity": "sha512-DRebOWuqDvxunfkNJAlc3IzWIPD5xVxwUNbHr7xKB8E6aLJxIPfNX3CoMJghcFjpv6RWQsrcJbghtEwSPoJqMA==",
++      "license": "MIT"
++    },
+     "node_modules/ip-address": {
+       "version": "10.7.7",
+       "resolved": "https://registry.npmjs.org/ip-address/-/ip-address-10.7.7.tgz",
+@@ -9485,6 +9616,41 @@
+         "node >= 0.2.0"
+       ]
+     },
++    "node_modules/jspdf": {
++      "version": "4.2.1",
++      "resolved": "https://registry.npmjs.org/jspdf/-/jspdf-4.2.1.tgz",
++      "integrity": "sha512-YyAXyvnmjTbR4bHQRLzex3CuINCDlQnBqoSYyjJwTP2x9jDLuKDzy7aKUl0hgx3uhcl7xzg32agn5vlie6HIlQ==",
++      "license": "MIT",
++      "dependencies": {
++        "@babel/runtime": "^7.28.6",
++        "fast-png": "^6.2.0",
++        "fflate": "^0.8.1"
++      },
++      "optionalDependencies": {
++        "canvg": "^3.0.11",
++        "core-js": "^3.6.0",
++        "dompurify": "^3.3.1",
++        "html2canvas": "^1.0.0-rc.5"
++      }
++    },
++    "node_modules/jspdf-autotable": {
++      "version": "5.0.9",
++      "resolved": "https://registry.npmjs.org/jspdf-autotable/-/jspdf-autotable-5.0.9.tgz",
++      "integrity": "sha512-wIOG2ggjG6Y7qvqjgFACZZeu+oHxoxrhwCn1lTMxjPhojLVVvu2U2yS2srVCYl0CXe6pqiG/jQMIIS0CFn1ssw==",
++      "license": "MIT",
++      "peerDependencies": {
++        "jspdf": "^2 || ^3 || ^4"
++      }
++    },
++    "node_modules/jspdf/node_modules/@babel/runtime": {
++      "version": "7.29.19",
++      "resolved": "https://registry.npmjs.org/@babel/runtime/-/runtime-7.29.19.tgz",
++      "integrity": "sha512-+JezpAGYSxs8/Yd+4fNxF/LkLzqd/YXn6RGpTsU4peX1EhXkUUYJ/A4fgEDh74BRCaznV/1jaN7ovUS+xN/Hbg==",
++      "license": "MIT",
++      "engines": {
++        "node": ">=6.9.0"
++      }
++    },
+     "node_modules/karma": {
+       "version": "6.4.4",
+       "resolved": "https://registry.npmjs.org/karma/-/karma-6.4.4.tgz",
+@@ -11287,6 +11453,22 @@
+         "node": "^18.17.0 || >=20.5.0"
+       }
+     },
++    "node_modules/pako": {
++      "version": "2.2.0",
++      "resolved": "https://registry.npmjs.org/pako/-/pako-2.2.0.tgz",
++      "integrity": "sha512-zJq6RP/5q+TO2OpFV3FHzlPnFjmkb7Nc99a5SNjJE+uu/PkpChs+NIZSSzbBoD+6kjiISXjfYdwj1ZRQ81dz/w==",
++      "funding": [
++        {
++          "type": "github",
++          "url": "https://github.com/sponsors/puzrin"
++        },
++        {
++          "type": "github",
++          "url": "https://github.com/sponsors/nodeca"
++        }
++      ],
++      "license": "(MIT AND Zlib)"
++    },
+     "node_modules/parent-module": {
+       "version": "1.0.1",
+       "resolved": "https://registry.npmjs.org/parent-module/-/parent-module-1.0.1.tgz",
+@@ -11464,6 +11646,13 @@
+         "url": "https://github.com/sponsors/sindresorhus"
+       }
+     },
++    "node_modules/performance-now": {
++      "version": "2.1.0",
++      "resolved": "https://registry.npmjs.org/performance-now/-/performance-now-2.1.0.tgz",
++      "integrity": "sha512-7EAHlyLHI56VEIdK57uwHdHKIaAGbnXPiw0yWbarQZOKaKpvUIgW0jWRVLiatnM+XXlSwsanIBH/hzGMJulMow==",
++      "license": "MIT",
++      "optional": true
++    },
+     "node_modules/picocolors": {
+       "version": "1.1.1",
+       "resolved": "https://registry.npmjs.org/picocolors/-/picocolors-1.1.1.tgz",
+@@ -11770,6 +11959,16 @@
+         }
+       ]
+     },
++    "node_modules/raf": {
++      "version": "3.4.1",
++      "resolved": "https://registry.npmjs.org/raf/-/raf-3.4.1.tgz",
++      "integrity": "sha512-Sq4CW4QhwOHE8ucn6J34MqtZCeWFP2aQSmrlroYgqAV1PjStIhJXxYuTgUIfkEk7zTLjmIjLmU5q+fbD1NnOJA==",
++      "license": "MIT",
++      "optional": true,
++      "dependencies": {
++        "performance-now": "^2.1.0"
++      }
++    },
+     "node_modules/randombytes": {
+       "version": "2.1.0",
+       "resolved": "https://registry.npmjs.org/randombytes/-/randombytes-2.1.0.tgz",
+@@ -11874,7 +12073,7 @@
+       "version": "0.14.1",
+       "resolved": "https://registry.npmjs.org/regenerator-runtime/-/regenerator-runtime-0.14.1.tgz",
+       "integrity": "sha512-dYnhHh0nJoMfnkZs6GmmhFknAGRrLznOu5nc9ML+EJxGvrx6H7teuevqVqCuPcPK//3eDrrjQhehXVx9cnkGdw==",
+-      "dev": true
++      "devOptional": true
+     },
+     "node_modules/regex-parser": {
+       "version": "2.3.2",
+@@ -12050,6 +12249,16 @@
+       "integrity": "sha512-q1b3N5QkRUWUl7iyylaaj3kOpIT0N2i9MqIEQXP73GVsN9cw3fdx8X63cEmWhJGi2PPCF23Ijp7ktmd39rawIA==",
+       "dev": true
+     },
++    "node_modules/rgbcolor": {
++      "version": "1.0.1",
++      "resolved": "https://registry.npmjs.org/rgbcolor/-/rgbcolor-1.0.1.tgz",
++      "integrity": "sha512-9aZLIrhRaD97sgVhtJOW6ckOEh6/GnvQtdVNfdZ6s67+3/XwLS9lBcQYzEEhYVeUowN7pRzMLsyGhK2i/xvWbw==",
++      "license": "MIT OR SEE LICENSE IN FEEL-FREE.md",
++      "optional": true,
++      "engines": {
++        "node": ">= 0.8.15"
++      }
++    },
+     "node_modules/rimraf": {
+       "version": "3.0.2",
+       "resolved": "https://registry.npmjs.org/rimraf/-/rimraf-3.0.2.tgz",
+@@ -12948,6 +13157,16 @@
+         "node": "^18.17.0 || >=20.5.0"
+       }
+     },
++    "node_modules/stackblur-canvas": {
++      "version": "2.7.0",
++      "resolved": "https://registry.npmjs.org/stackblur-canvas/-/stackblur-canvas-2.7.0.tgz",
++      "integrity": "sha512-yf7OENo23AGJhBriGx0QivY5JP6Y1HbrrDI6WLt6C5auYZXlQrheoY8hD4ibekFKz1HOfE48Ww8kMWMnJD/zcQ==",
++      "license": "MIT",
++      "optional": true,
++      "engines": {
++        "node": ">=0.1.14"
++      }
++    },
+     "node_modules/statuses": {
+       "version": "1.5.0",
+       "resolved": "https://registry.npmjs.org/statuses/-/statuses-1.5.0.tgz",
+@@ -13109,6 +13328,16 @@
+         "url": "https://github.com/sponsors/ljharb"
+       }
+     },
++    "node_modules/svg-pathdata": {
++      "version": "6.0.3",
++      "resolved": "https://registry.npmjs.org/svg-pathdata/-/svg-pathdata-6.0.3.tgz",
++      "integrity": "sha512-qsjeeq5YjBZ5eMdFuUa4ZosMLxgr5RZ+F+Y1OrDhuOCEInRMA3x74XdBtggJcj9kOeInz0WE+LgCPDkZFlBYJw==",
++      "license": "MIT",
++      "optional": true,
++      "engines": {
++        "node": ">=12.0.0"
++      }
++    },
+     "node_modules/symbol-observable": {
+       "version": "4.0.0",
+       "resolved": "https://registry.npmjs.org/symbol-observable/-/symbol-observable-4.0.0.tgz",
+@@ -13303,6 +13532,16 @@
+         }
+       }
+     },
++    "node_modules/text-segmentation": {
++      "version": "1.0.3",
++      "resolved": "https://registry.npmjs.org/text-segmentation/-/text-segmentation-1.0.3.tgz",
++      "integrity": "sha512-iOiPUo/BGnZ6+54OsWxZidGCsdU8YbE4PSpdPinp7DeMtUJNJBoJ/ouUSTJjHkh1KntHaltHl/gDs2FC4i5+Nw==",
++      "license": "MIT",
++      "optional": true,
++      "dependencies": {
++        "utrie": "^1.0.2"
++      }
++    },
+     "node_modules/thingies": {
+       "version": "2.6.1",
+       "resolved": "https://registry.npmjs.org/thingies/-/thingies-2.6.1.tgz",
+@@ -13618,6 +13857,16 @@
+         "node": ">= 0.4.0"
+       }
+     },
++    "node_modules/utrie": {
++      "version": "1.0.2",
++      "resolved": "https://registry.npmjs.org/utrie/-/utrie-1.0.2.tgz",
++      "integrity": "sha512-1MLa5ouZiOmQzUbjbu9VmjLzn1QLXBhwpUa7kdLUQK+KQ5KA9I1vk5U4YHe/X2Ch7PYnJfWuWT+VbuxbGwljhw==",
++      "license": "MIT",
++      "optional": true,
++      "dependencies": {
++        "base64-arraybuffer": "^1.0.2"
++      }
++    },
+     "node_modules/uuid": {
+       "version": "8.3.2",
+       "resolved": "https://registry.npmjs.org/uuid/-/uuid-8.3.2.tgz",
+diff --git a/package.json b/package.json
+index 132b4da..f21c635 100644
+--- a/package.json
++++ b/package.json
+@@ -18,6 +18,8 @@
+     "@angular/platform-browser": "^19.2.0",
+     "@angular/platform-browser-dynamic": "^19.2.0",
+     "@angular/router": "^19.2.0",
++    "jspdf": "^4.2.1",
++    "jspdf-autotable": "^5.0.9",
+     "rxjs": "~7.8.0",
+     "tslib": "^2.3.0",
+     "zone.js": "~0.15.0"
+diff --git a/src/app/core/pdf-documentos.ts b/src/app/core/pdf-documentos.ts
+new file mode 100644
+index 0000000..3aa41f7
+--- /dev/null
++++ b/src/app/core/pdf-documentos.ts
+@@ -0,0 +1,202 @@
++import type { jsPDF } from 'jspdf';
++import { DetalleVenta, Venta } from './models';
++
++/**
++ * Construcción de los documentos PDF del sistema (ticket de venta y reporte de ventas).
++ * Se genera en el navegador con jsPDF; la librería se carga de forma diferida (dynamic import)
++ * para no aumentar el peso inicial de la aplicación.
++ */
++
++type Color = [number, number, number];
++const VERDE: Color = [20, 83, 45]; // #14532d, igual que la barra del sistema
++const VERDE_CLARO: Color = [236, 244, 239];
++const GRIS: Color = [90, 90, 90];
++
++const moneda = new Intl.NumberFormat('es-MX', { style: 'currency', currency: 'MXN' });
++const fechaHora = new Intl.DateTimeFormat('es-MX', {
++  day: '2-digit',
++  month: '2-digit',
++  year: 'numeric',
++  hour: '2-digit',
++  minute: '2-digit',
++  hour12: false,
++});
++
++const dinero = (n: number): string => moneda.format(n);
++const fecha = (iso: string): string => fechaHora.format(new Date(iso)).replace(',', '');
++
++function nombreCliente(v: Venta): string {
++  return v.cliente ? `${v.cliente.nombre} ${v.cliente.apellido ?? ''}`.trim() : 'Público general';
++}
++
++async function cargarLibrerias() {
++  const [{ jsPDF }, { autoTable }] = await Promise.all([import('jspdf'), import('jspdf-autotable')]);
++  return { jsPDF, autoTable };
++}
++
++/** Alinea a la derecha los encabezados y pies de las columnas numéricas (autoTable solo alinea el cuerpo). */
++function alinearNumericas(columnas: number[]) {
++  return (datos: { section: string; column: { index: number }; cell: { styles: { halign: string } } }) => {
++    if (datos.section !== 'body' && columnas.includes(datos.column.index)) datos.cell.styles.halign = 'right';
++  };
++}
++
++function yFinal(doc: jsPDF): number {
++  return (doc as unknown as { lastAutoTable: { finalY: number } }).lastAutoTable.finalY;
++}
++
++function numerarPaginas(doc: jsPDF): void {
++  const total = doc.getNumberOfPages();
++  const ancho = doc.internal.pageSize.getWidth();
++  const alto = doc.internal.pageSize.getHeight();
++  doc.setFontSize(8);
++  doc.setTextColor(...GRIS);
++  for (let i = 1; i <= total; i++) {
++    doc.setPage(i);
++    doc.text(`Página ${i} de ${total}`, ancho / 2, alto - 8, { align: 'center' });
++  }
++}
++
++/** Ticket (comprobante) de una venta, con el mismo contenido que el correo que envía el API. */
++export async function crearTicketPdf(venta: Venta, detalles: DetalleVenta[]): Promise<jsPDF> {
++  const { jsPDF, autoTable } = await cargarLibrerias();
++  const doc = new jsPDF({ unit: 'mm', format: 'a5' });
++  const ancho = doc.internal.pageSize.getWidth();
++  const margen = 14;
++  const derecha = ancho - margen;
++
++  doc.setFillColor(...VERDE);
++  doc.rect(0, 0, ancho, 26, 'F');
++  doc.setTextColor(255, 255, 255);
++  doc.setFont('helvetica', 'bold');
++  doc.setFontSize(17);
++  doc.text('Abarrotes La Esperanza', ancho / 2, 12, { align: 'center' });
++  doc.setFont('helvetica', 'normal');
++  doc.setFontSize(10);
++  doc.text('Comprobante de venta', ancho / 2, 19, { align: 'center' });
++
++  doc.setTextColor(30, 30, 30);
++  doc.setFontSize(12);
++  doc.setFont('helvetica', 'bold');
++  doc.text(`Folio #${venta.idVenta}`, margen, 36);
++  doc.setFont('helvetica', 'normal');
++  doc.setFontSize(10);
++  doc.text(fecha(venta.fechaVenta), derecha, 36, { align: 'right' });
++
++  const datos: [string, string][] = [
++    ['Cliente', nombreCliente(venta)],
++    ['Atendió', `${venta.empleado.nombre} ${venta.empleado.apellido ?? ''}`.trim()],
++    ['Método de pago', venta.metodoPago.nombre],
++  ];
++  let y = 44;
++  for (const [etiqueta, valor] of datos) {
++    doc.setTextColor(...GRIS);
++    doc.text(etiqueta, margen, y);
++    doc.setTextColor(30, 30, 30);
++    doc.text(valor, derecha, y, { align: 'right' });
++    y += 6;
++  }
++
++  autoTable(doc, {
++    startY: y + 2,
++    margin: { left: margen, right: margen },
++    head: [['Producto', 'Cant.', 'P. unit.', 'Importe']],
++    body: detalles.length
++      ? detalles.map((d) => [d.producto.nombre, String(d.cantidad), dinero(d.precioUnitario), dinero(d.subtotal)])
++      : [[{ content: 'Sin renglones registrados', colSpan: 4, styles: { halign: 'center' } }]],
++    theme: 'striped',
++    headStyles: { fillColor: VERDE, textColor: 255, fontSize: 9 },
++    alternateRowStyles: { fillColor: VERDE_CLARO },
++    styles: { fontSize: 9, cellPadding: 2 },
++    columnStyles: { 1: { halign: 'center' }, 2: { halign: 'right' }, 3: { halign: 'right' } },
++    didParseCell: (d) => {
++      if (d.section === 'head' && d.column.index === 1) d.cell.styles.halign = 'center';
++      else alinearNumericas([2, 3])(d);
++    },
++  });
++
++  y = yFinal(doc) + 8;
++  const fila = (etiqueta: string, valor: string, negrita = false) => {
++    doc.setFont('helvetica', negrita ? 'bold' : 'normal');
++    doc.setFontSize(negrita ? 13 : 10);
++    doc.setTextColor(30, 30, 30);
++    doc.text(etiqueta, derecha - 55, y);
++    doc.text(valor, derecha, y, { align: 'right' });
++    y += negrita ? 8 : 6;
++  };
++  fila('Subtotal', dinero(venta.subtotal));
++  fila('IVA (16%)', dinero(venta.iva));
++  doc.setDrawColor(...VERDE);
++  doc.line(derecha - 55, y - 3, derecha, y - 3);
++  y += 2;
++  fila('Total', dinero(venta.total), true);
++
++  doc.setFont('helvetica', 'italic');
++  doc.setFontSize(10);
++  doc.setTextColor(...GRIS);
++  doc.text('¡Gracias por su compra!', ancho / 2, y + 10, { align: 'center' });
++
++  return doc;
++}
++
++/** Reporte de ventas (una fila por venta) con totales; `criterio` describe el filtro aplicado. */
++export async function crearReporteVentasPdf(ventas: Venta[], criterio = ''): Promise<jsPDF> {
++  const { jsPDF, autoTable } = await cargarLibrerias();
++  const doc = new jsPDF({ unit: 'mm', format: 'letter' });
++  const ancho = doc.internal.pageSize.getWidth();
++  const margen = 14;
++
++  doc.setFillColor(...VERDE);
++  doc.rect(0, 0, ancho, 24, 'F');
++  doc.setTextColor(255, 255, 255);
++  doc.setFont('helvetica', 'bold');
++  doc.setFontSize(16);
++  doc.text('Abarrotes La Esperanza', margen, 11);
++  doc.setFont('helvetica', 'normal');
++  doc.setFontSize(11);
++  doc.text('Reporte de ventas', margen, 18);
++  doc.setFontSize(9);
++  doc.text(`Generado: ${fecha(new Date().toISOString())}`, ancho - margen, 11, { align: 'right' });
++
++  const total = ventas.reduce((s, v) => s + v.total, 0);
++  const subtotal = ventas.reduce((s, v) => s + v.subtotal, 0);
++  const iva = ventas.reduce((s, v) => s + v.iva, 0);
++
++  doc.setTextColor(30, 30, 30);
++  doc.setFontSize(10);
++  doc.text(`Ventas incluidas: ${ventas.length}`, margen, 33);
++  doc.text(`Importe total: ${dinero(total)}`, margen + 60, 33);
++  doc.text(`Ticket promedio: ${dinero(ventas.length ? total / ventas.length : 0)}`, margen + 125, 33);
++  if (criterio.trim()) {
++    doc.setTextColor(...GRIS);
++    doc.text(`Filtro aplicado: "${criterio.trim()}"`, margen, 39);
++  }
++
++  autoTable(doc, {
++    startY: criterio.trim() ? 44 : 38,
++    margin: { left: margen, right: margen, bottom: 16 },
++    head: [['Folio', 'Fecha', 'Cliente', 'Atendió', 'Pago', 'Subtotal', 'IVA', 'Total']],
++    body: ventas.map((v) => [
++      `#${v.idVenta}`,
++      fecha(v.fechaVenta),
++      nombreCliente(v),
++      `${v.empleado.nombre} ${v.empleado.apellido ?? ''}`.trim(),
++      v.metodoPago.nombre,
++      dinero(v.subtotal),
++      dinero(v.iva),
++      dinero(v.total),
++    ]),
++    foot: [['', '', '', '', 'Totales', dinero(subtotal), dinero(iva), dinero(total)]],
++    showFoot: 'lastPage',
++    theme: 'striped',
++    headStyles: { fillColor: VERDE, textColor: 255 },
++    footStyles: { fillColor: VERDE_CLARO, textColor: 30, fontStyle: 'bold' },
++    alternateRowStyles: { fillColor: [247, 250, 248] },
++    styles: { fontSize: 8, cellPadding: 1.8 },
++    columnStyles: { 0: { cellWidth: 14 }, 5: { halign: 'right' }, 6: { halign: 'right' }, 7: { halign: 'right' } },
++    didParseCell: alinearNumericas([5, 6, 7]),
++  });
++
++  numerarPaginas(doc);
++  return doc;
++}
+diff --git a/src/app/core/pdf.service.ts b/src/app/core/pdf.service.ts
+new file mode 100644
+index 0000000..601105e
+--- /dev/null
++++ b/src/app/core/pdf.service.ts
+@@ -0,0 +1,35 @@
++import { Injectable, inject } from '@angular/core';
++import { DetalleVenta, Venta } from './models';
++import { ToastService } from './toast.service';
++
++/** Genera y descarga los documentos PDF del sistema (ver pdf-documentos.ts). */
++@Injectable({ providedIn: 'root' })
++export class PdfService {
++  private readonly toast = inject(ToastService);
++
++  async descargarTicket(venta: Venta, detalles: DetalleVenta[]): Promise<void> {
++    await this.generar(async () => {
++      const { crearTicketPdf } = await import('./pdf-documentos');
++      const doc = await crearTicketPdf(venta, detalles);
++      doc.save(`ticket-venta-${venta.idVenta}.pdf`);
++    });
++  }
++
++  async descargarReporteVentas(ventas: Venta[], criterio = ''): Promise<void> {
++    await this.generar(async () => {
++      const { crearReporteVentasPdf } = await import('./pdf-documentos');
++      const doc = await crearReporteVentasPdf(ventas, criterio);
++      const dia = new Date().toISOString().slice(0, 10);
++      doc.save(`reporte-ventas-${dia}.pdf`);
++    });
++  }
++
++  private async generar(accion: () => Promise<void>): Promise<void> {
++    try {
++      await accion();
++    } catch (e) {
++      console.error(e);
++      this.toast.error('No se pudo generar el PDF. Intenta de nuevo.', 'Error');
++    }
++  }
++}
+diff --git a/src/app/pages/punto-venta/punto-venta.component.html b/src/app/pages/punto-venta/punto-venta.component.html
+index 2815d47..f6d48cd 100644
+--- a/src/app/pages/punto-venta/punto-venta.component.html
++++ b/src/app/pages/punto-venta/punto-venta.component.html
+@@ -226,6 +226,7 @@
+       <div class="modal-pie">
+         <a class="btn btn-secundario" routerLink="/ventas">Ver ventas</a>
+         <button class="btn btn-secundario" type="button" (click)="imprimir()">Imprimir</button>
++        <button class="btn btn-secundario" type="button" (click)="descargarPdf(r)">Descargar PDF</button>
+         <button class="btn" type="button" (click)="nuevaVenta()"><app-icono nombre="mas" /> Nueva venta</button>
+       </div>
+     </div>
+diff --git a/src/app/pages/punto-venta/punto-venta.component.ts b/src/app/pages/punto-venta/punto-venta.component.ts
+index a6660d0..5cd4a30 100644
+--- a/src/app/pages/punto-venta/punto-venta.component.ts
++++ b/src/app/pages/punto-venta/punto-venta.component.ts
+@@ -6,6 +6,7 @@ import { forkJoin } from 'rxjs';
+ import { ApiService } from '../../core/api.service';
+ import { calcularTotales, importeLinea } from '../../core/dinero';
+ import { Categoria, Cliente, Empleado, MetodoPago, Producto, ResumenVenta } from '../../core/models';
++import { PdfService } from '../../core/pdf.service';
+ import { ToastService } from '../../core/toast.service';
+ import { IconoComponent } from '../../shared/icono.component';
+ import { TicketComponent } from '../../shared/ticket.component';
+@@ -24,6 +25,7 @@ interface LineaCarrito {
+ export class PuntoVentaComponent implements OnInit {
+   private readonly api = inject(ApiService);
+   private readonly toast = inject(ToastService);
++  private readonly pdf = inject(PdfService);
+ 
+   protected readonly productos = signal<Producto[]>([]);
+   protected readonly categorias = signal<Categoria[]>([]);
+@@ -190,6 +192,10 @@ export class PuntoVentaComponent implements OnInit {
+     window.print();
+   }
+ 
++  protected descargarPdf(r: ResumenVenta): void {
++    void this.pdf.descargarTicket(r.venta, r.detalles);
++  }
++
+   private actualizarExistencias(): void {
+     this.api.listar<Producto>('productos').subscribe((lista) => {
+       this.productos.set([...lista].sort((a, b) => a.nombre.localeCompare(b.nombre)));
+diff --git a/src/app/pages/ventas/ventas.component.html b/src/app/pages/ventas/ventas.component.html
+index c5a78d7..a232e3b 100644
+--- a/src/app/pages/ventas/ventas.component.html
++++ b/src/app/pages/ventas/ventas.component.html
+@@ -7,7 +7,10 @@
+         <p>Historial de ventas registradas con su detalle de productos.</p>
+       </div>
+     </div>
+-    <a class="btn" routerLink="/punto-de-venta"><app-icono nombre="carrito" /> Nueva venta</a>
++    <div class="acciones-cabeza">
++      <button class="btn btn-secundario" type="button" [disabled]="!filtradas().length" (click)="descargarReporte()">Reporte PDF</button>
++      <a class="btn" routerLink="/punto-de-venta"><app-icono nombre="carrito" /> Nueva venta</a>
++    </div>
+   </header>
+ 
+   <div class="kpis kpis-3">
+@@ -110,6 +113,7 @@
+       </div>
+       <div class="modal-pie">
+         <button class="btn btn-secundario" type="button" (click)="imprimir()">Imprimir</button>
++        <button class="btn btn-secundario" type="button" [disabled]="cargandoDetalle()" (click)="descargarTicket(v)">Descargar PDF</button>
+         <button class="btn" type="button" (click)="cerrar()">Cerrar</button>
+       </div>
+     </div>
+diff --git a/src/app/pages/ventas/ventas.component.ts b/src/app/pages/ventas/ventas.component.ts
+index 511a5a5..85d7b7a 100644
+--- a/src/app/pages/ventas/ventas.component.ts
++++ b/src/app/pages/ventas/ventas.component.ts
+@@ -3,6 +3,7 @@ import { ChangeDetectionStrategy, Component, OnInit, computed, inject, signal }
+ import { RouterLink } from '@angular/router';
+ import { ApiService } from '../../core/api.service';
+ import { DetalleVenta, Venta } from '../../core/models';
++import { PdfService } from '../../core/pdf.service';
+ import { IconoComponent } from '../../shared/icono.component';
+ import { TicketComponent } from '../../shared/ticket.component';
+ 
+@@ -15,6 +16,7 @@ import { TicketComponent } from '../../shared/ticket.component';
+ })
+ export class VentasComponent implements OnInit {
+   private readonly api = inject(ApiService);
++  private readonly pdf = inject(PdfService);
+ 
+   protected readonly ventas = signal<Venta[]>([]);
+   protected readonly cargando = signal(true);
+@@ -80,4 +82,12 @@ export class VentasComponent implements OnInit {
+   protected imprimir(): void {
+     window.print();
+   }
++
++  protected descargarTicket(v: Venta): void {
++    void this.pdf.descargarTicket(v, this.detalles());
++  }
++
++  protected descargarReporte(): void {
++    void this.pdf.descargarReporteVentas(this.filtradas(), this.busqueda());
++  }
+ }
+diff --git a/src/styles.scss b/src/styles.scss
+index 02b0f34..b0ca691 100644
+--- a/src/styles.scss
++++ b/src/styles.scss
+@@ -134,6 +134,7 @@ button, input, select, textarea { font: inherit; color: inherit; }
+ .pagina { max-width: 1280px; margin: 0 auto; display: flex; flex-direction: column; gap: 20px; }
+ .pagina-angosta { max-width: 760px; }
+ .pagina-cabeza { display: flex; align-items: center; justify-content: space-between; gap: 16px; flex-wrap: wrap; }
++.acciones-cabeza { display: flex; gap: 10px; flex-wrap: wrap; }
+ .pagina-titulo { display: flex; align-items: center; gap: 14px; }
+ .pagina-titulo p { color: var(--texto-2); margin-top: 2px; }
+ .pagina-icono {
+@@ -483,6 +484,7 @@ button, input, select, textarea { font: inherit; color: inherit; }
+   .kpis .kpi { padding: 14px; }
+   .kpis .kpi-icono { width: 32px; height: 32px; margin-bottom: 8px; }
+   .pagina-cabeza .btn { width: 100%; }
++  .acciones-cabeza { width: 100%; flex-direction: column; }
+   h1 { font-size: 1.3rem; }
+   .productos-rejilla { grid-template-columns: repeat(2, minmax(0, 1fr)); }
+ 
+-- 
+2.43.0
+
